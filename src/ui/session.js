@@ -1,0 +1,236 @@
+import { Game as Runner } from "../engine/game.js";
+import { World } from "../render/scene.js";
+import { PlayerStore } from "../storage/player.js";
+import { KEYS, pretty } from "../theory/note-degree.js";
+import { CHARACTERS, MAPS, ITEMS, BALANCE } from "../data/config.js";
+import { bindInput } from "../engine/input.js";
+import { AudioFeedback } from "./audio.js";
+export class Game {
+  constructor(root) {
+    this.root = root;
+    this.store = new PlayerStore();
+    this.audio = new AudioFeedback();
+    this.settings = this.store.data.settings;
+    this.settings.keys = this.settings.keys.filter((k) => KEYS.includes(k));
+    if (!this.settings.keys.length) this.settings.keys = ["C"];
+    this.runner = new Runner();
+    this.screen = "home";
+    root.innerHTML = `<div id="world"></div><div class="vignette"></div><div id="hud" hidden></div><main id="panel"></main><div id="toast" role="status"></div><div class="brand-corner">MELO MUSIC STUDIO</div>`;
+    this.panel = root.querySelector("#panel");
+    this.hud = root.querySelector("#hud");
+    this.toast = root.querySelector("#toast");
+    try {
+      this.world = new World(
+        root.querySelector("#world"),
+        CHARACTERS[this.store.data.character] || CHARACTERS.melo,
+        MAPS[this.store.data.map] || MAPS.studioStreet,
+      );
+    } catch {
+      this.panel.innerHTML =
+        '<section class="card"><h1>需要 WebGL</h1><p>請開啟瀏覽器的硬體加速後重新載入。</p></section>';
+      return;
+    }
+    this.runner.onEvent = (type, data) => this.event(type, data);
+    bindInput(root.querySelector("#world"), this.runner);
+    this.home();
+    let last = performance.now();
+    const frame = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      this.runner.update(dt);
+      this.world.update(this.runner, dt);
+      this.hudTime = (this.hudTime || 0) + dt;
+      if (this.screen === "play" && this.hudTime > 0.05) {
+        this.drawHud();
+        this.hudTime = 0;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  keys() {
+    return this.settings.keyMode === "all" ? KEYS : this.settings.keys;
+  }
+  best() {
+    return (
+      this.store.data.records[
+        this.store.recordKey(this.settings.mode, this.keys())
+      ] || 0
+    );
+  }
+  persist() {
+    this.store.save();
+    this.audio.enabled = this.settings.sound;
+  }
+  home() {
+    this.screen = "home";
+    this.runner.state = "idle";
+    this.hud.hidden = true;
+    this.panel.className = "home-panel";
+    this.panel.innerHTML = `<header class="wordmark"><span class="eyebrow">MELO MUSIC STUDIO · 迷錄音樂工作室</span><h1>Melo<span>Run<span class="note">♪</span></span></h1><p>迷錄樂理跑酷</p></header><section class="card home-card"><div class="topline"><span>讓音樂，帶你往前。</span><span class="tag">VOL. 01</span></div><div class="stats"><div><small>累積金幣</small><strong><i>●</i> ${this.store.data.coins.toLocaleString()}</strong></div><div><small>最高紀錄 · 目前挑戰</small><strong>${this.best().toLocaleString()}</strong></div></div><div class="field-title">調性挑戰</div><div class="segmented" id="key-mode">${[
+      ["single", "單一調性"],
+      ["mixed", "自訂混合"],
+      ["all", "十二大調"],
+    ]
+      .map(
+        ([v, t]) =>
+          `<button data-value="${v}" aria-pressed="${this.settings.keyMode === v}" class="${this.settings.keyMode === v ? "active" : ""}">${t}</button>`,
+      )
+      .join(
+        "",
+      )}</div><div class="keys" ${this.settings.keyMode === "all" ? "hidden" : ""}>${KEYS.map((k) => `<button data-key="${k}" aria-pressed="${this.settings.keys.includes(k)}" class="${this.settings.keys.includes(k) ? "selected" : ""}">${pretty(k)}</button>`).join("")}</div><div class="field-title">遊戲模式</div><div class="mode-options">${[
+      ["items", "◇", "輕盈冒險", "隨機道具"],
+      ["classic", "♫", "純粹練習", "無道具"],
+    ]
+      .map(
+        ([v, icon, t, s]) =>
+          `<button data-mode="${v}" class="mode ${this.settings.mode === v ? "selected" : ""}" aria-pressed="${this.settings.mode === v}"><span>${icon}</span><b>${t}</b><small>${s}</small></button>`,
+      )
+      .join(
+        "",
+      )}</div><button class="primary" id="start">開始奔跑 <span>↗</span></button><div class="footer-row"><span>左右滑動換道 · 跑向正確級數</span><button id="sound" aria-label="切換音效">音效 ${this.settings.sound ? "開啟" : "關閉"}</button></div>${this.store.error ? '<p class="save-warning">無法保存本機紀錄，請檢查瀏覽器儲存空間。</p>' : ""}</section><footer class="home-footer">NOTE TO DEGREE <span>01 — 音名轉級數</span></footer>`;
+    this.panel.querySelector("#start").onclick = () => this.start();
+    this.panel.querySelector("#sound").onclick = () => {
+      this.settings.sound = !this.settings.sound;
+      this.persist();
+      this.home();
+    };
+    this.panel.querySelectorAll("[data-key]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const k = b.dataset.key;
+          if (this.settings.keyMode === "single") this.settings.keys = [k];
+          else if (this.settings.keys.includes(k)) {
+            if (this.settings.keys.length > 1)
+              this.settings.keys = this.settings.keys.filter((x) => x !== k);
+          } else this.settings.keys.push(k);
+          this.persist();
+          this.home();
+        }),
+    );
+    this.panel.querySelectorAll("[data-value]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          this.settings.keyMode = b.dataset.value;
+          if (b.dataset.value === "single")
+            this.settings.keys = [this.settings.keys[0]];
+          this.persist();
+          this.home();
+        }),
+    );
+    this.panel.querySelectorAll("[data-mode]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          this.settings.mode = b.dataset.mode;
+          this.persist();
+          this.home();
+        }),
+    );
+  }
+  start() {
+    this.audio.enabled = this.settings.sound;
+    this.audio.unlock();
+    this.runId =
+      globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+    this.runKeys = [...this.keys()];
+    this.runMode = this.settings.mode;
+    this.runner.start({ keys: this.runKeys, mode: this.runMode });
+    this.screen = "play";
+    this.panel.innerHTML = "";
+    this.panel.className = "";
+    this.hud.hidden = false;
+    this.hud.innerHTML = `<div class="hud-top"><div><small>分數</small><strong id="score">0</strong></div><button id="pause" aria-label="暫停">Ⅱ</button><div class="hud-coins">● <span id="coins">0</span></div></div><div class="hud-sub"><span id="best"></span><span id="combo"></span><span id="speed"></span></div><section class="question"><div id="key"></div><strong id="note"></strong><small>跑向對應級數</small><div class="timer"><i id="timer"></i></div></section><div class="sr-only" id="gate-options" aria-label="左、中、右答案門"></div><div id="effects"></div><div class="swipe-hint">← 左右滑動換道 →</div>`;
+    this.hud.querySelector("#pause").onclick = () => this.runner.pause();
+    this.drawHud();
+  }
+  drawHud() {
+    const r = this.runner,
+      q = r.question;
+    const set = (id, value) =>
+      (this.hud.querySelector("#" + id).textContent = value);
+    set("score", r.score.toLocaleString());
+    set("coins", r.coins);
+    set("best", `最高 ${Math.max(this.best(), r.score)}`);
+    set("combo", `${r.combo} 連擊`);
+    set("speed", `${r.baseSpeed.toFixed(1)}× 速度`);
+    set("key", `${pretty(q.key)} 大調`);
+    set("note", pretty(q.note));
+    set("gate-options", q.options.join(","));
+    this.hud.querySelector("#timer").style.transform =
+      `scaleX(${Math.max(0, 1 - r.progress)})`;
+    this.hud.querySelector("#effects").innerHTML = [
+      r.shield ? "◇ 護盾" : null,
+      r.slow > 0 ? `⌛ ${Math.ceil(r.slow)}s` : null,
+      r.double > 0 ? `ϟ 雙倍 ${Math.ceil(r.double)}s` : null,
+    ]
+      .filter(Boolean)
+      .map((t) => `<span>${t}</span>`)
+      .join("");
+  }
+  event(type, data) {
+    if (["correct", "pickup", "shield", "over"].includes(type)) {
+      this.audio.play(type);
+      if (type !== "over")
+        this.feedback(
+          type === "correct"
+            ? `+${BALANCE.points * (this.runner.double > 0 ? 2 : 1)} · 答對了！`
+            : type === "shield"
+              ? "◇ 護盾保護"
+              : data === "coin"
+                ? "+1 金幣"
+                : `${ITEMS[data]?.symbol || ""} ${ITEMS[data]?.label || ""}`,
+        );
+    }
+    if (type === "pause") {
+      this.screen = "pause";
+      this.panel.className = "overlay";
+      this.panel.innerHTML =
+        '<section class="card pause-card"><span class="eyebrow">TAKE A BREATH</span><h2>休息一個小節</h2><p>準備好了，就繼續向前。</p><button id="resume" class="primary">繼續奔跑</button><button id="restart" class="secondary">重新開始</button><button id="home" class="text-button">返回首頁</button></section>';
+      this.panel.querySelector("#resume").onclick = () => this.runner.resume();
+      this.panel.querySelector("#restart").onclick = () => {
+        this.settle();
+        this.start();
+      };
+      this.panel.querySelector("#home").onclick = () => {
+        this.settle();
+        this.home();
+      };
+    }
+    if (type === "resume") {
+      this.screen = "play";
+      this.panel.className = "";
+      this.panel.innerHTML = "";
+    }
+    if (type === "over") {
+      this.settle();
+      this.results();
+    }
+  }
+  feedback(text, alternate) {
+    this.toast.textContent = alternate || text;
+    this.toast.classList.remove("show");
+    void this.toast.offsetWidth;
+    this.toast.classList.add("show");
+  }
+  settle() {
+    if (!this.runId) return;
+    this.store.settle({
+      id: this.runId,
+      score: this.runner.score,
+      coins: this.runner.coins,
+      keys: this.runKeys,
+      mode: this.runMode,
+      keyScores: this.runner.keyScores,
+    });
+  }
+  results() {
+    this.screen = "over";
+    this.hud.hidden = true;
+    const r = this.runner,
+      q = r.lastError;
+    this.panel.className = "overlay";
+    this.panel.innerHTML = `<section class="card result-card"><span class="eyebrow">A LITTLE BETTER, EVERY RUN</span><h2>每一步，都是進步。</h2><div class="result-score"><small>本次分數</small><strong>${r.score.toLocaleString()}</strong></div><div class="result-stats"><div><small>答對題數</small><b>${r.correct}</b></div><div><small>獲得金幣</small><b>● ${r.coins}</b></div><div><small>最高紀錄</small><b>${this.best()}</b></div></div><div class="review"><small>最後一題 · ${pretty(q.key)} 大調</small><strong>${pretty(q.note)} → ${q.answer} 級</strong><p>你的答案：${q.selected ?? "換道中，未進入答案門"}</p></div><button class="primary" id="again">再跑一次 ↗</button><button class="text-button" id="home">返回首頁</button>${this.store.error ? '<p class="save-warning">本機儲存失敗，本局紀錄尚未保存。</p>' : ""}</section>`;
+    this.panel.querySelector("#again").onclick = () => this.start();
+    this.panel.querySelector("#home").onclick = () => this.home();
+  }
+}
