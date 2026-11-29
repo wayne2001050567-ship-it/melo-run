@@ -44,7 +44,7 @@ npm run test:e2e
 | `src/ui/` | 首頁、HUD、暫停、結算與合成音效 |
 | `tests/`、`e2e/` | 核心與手機／PWA 自動化測試 |
 
-遊戲引擎不依賴角色或地圖。新增定義與對應 render factory 即可擴充，無須改動核心引擎。角色的 `modelUrl` 支援 GLB/glTF，以 GLTFLoader 載入；目前使用幾何角色與獨立肢體動畫。外部模型應以公尺為單位、腳底原點、面向 -Z，並另外整合其動畫片段；地圖可在獨立地圖模組加入模型。GLB 資產加入時也須擴充 PWA 的 `globPatterns` 以支援離線。
+遊戲引擎不依賴角色或地圖。新增定義與對應 render factory 即可擴充，無須改動核心引擎。角色的 `modelUrl` 支援 GLB/glTF；奶蛙使用獨立 `gltf-character.js` 載入及 AnimationMixer 奔跑動畫，幾何角色保留作載入失敗的備援。角色資料指定動畫名稱、統一高度與朝向，使用等比縮放。GLB 放入 `public/` 就會被現有建置腳本自動加入離線快取。
 
 新題型實作 `{ id, generate({ keys, previous, rng }) }`，回傳 `{ id, type, key, note, answer, options }`，註冊至 `QUESTION_TYPES`；其他題型的顯示欄位可由 UI adapter 擴充。引擎透過 `questionType` 選用，第一版介面只提供音名轉級數。
 
@@ -93,7 +93,7 @@ Vite 使用相對 base `./`，可部署在 repository 子路徑。Service Worker
 | `scripts/build-sw.js` | 依正式產物產生完整離線快取清單 |
 | `tests/`、`e2e/` | 核心規則與 Chromium 手機尺寸自動化測試 |
 
-新增幾何角色／地圖可延伸渲染工廠並註冊資料，不需要修改 `engine`。角色設定 `modelUrl` 可載入 GLB/glTF 替代模型；地圖的 `modelUrl` 代表長12個世界單位的循環區塊。GLB 目前載入靜態場景，動畫播放可在獨立 `animations.js` 加入 AnimationMixer；第一版幾何角色已有奔跑動畫。外部模型與貼圖若要離線使用，應放入 `public/`，使建置流程一併快取。
+新增角色／地圖可延伸渲染工廠並註冊資料，不需要修改 `engine`。角色 `modelUrl`、`animation`、`height`、`rotationY` 控制模型與動畫；地圖 `modelUrl` 代表長12個世界單位的循環區塊。Three.js 內建的 MeshoptDecoder 已隨程式打包，無外部 CDN 解碼依賴。
 
 暫停畫面的重新開始／返回首頁都會先結算已收集金幣；直接關閉或重載未結束的一局不保留該局進度。`settledRuns` 保留結算 ID 以避免重複入帳，未來雲端同步時應移到伺服器交易帳本。
 
@@ -106,3 +106,65 @@ Vite 使用相對 base `./`，可部署在 repository 子路徑。Service Worker
 ## 工作室圖示
 
 安裝圖示與 favicon 使用使用者提供的工作室跑酷角色原圖；原始 PNG 保存在 `assets/branding/app-icon-source-v3.png`。`public/` 中的 studio-v3 檔案為同一原圖的 512、192、180 與32像素縮圖，不重新繪製。圖片自帶圓角，因此 manifest 僅宣告 `any`，不將它標示為需要滿版安全區的 `maskable` 圖示。新版使用不同檔名，並隨正式建置加入離線快取；已安裝裝置上的圖示更新仍須實機確認。
+
+
+## 奶蛙模型優化與測試（2026-11-30）
+
+主要角色已換為奶蛙。沿用既有角色 ID `melo`，因此玩家紀錄、金幣與設定不需遷移。模型準備好才啟用開始按鈕；載入失敗則使用原幾何角色。未改動題庫、碰撞、速度、道具或計分規則。
+
+原始備份：`assets/models/original/sunny-wobble-original.glb`，與使用者提供的 GLB 完全相同，僅保留本機並已加入 .gitignore；不會上傳公開 GitHub。SHA-256：`7838aa592d8c5e74598041ac97522121409fd85f26508ee5efbc4f599751aac6`。正式模型：`public/models/sunny-wobble.glb`。備份位於 public 外，不會進入網站或離線下載。
+
+| 版本 | bytes | MB（十進位） |
+| --- | ---: | ---: |
+| 原始 GLB | 8,741,176 | 8.741 |
+| 1024 PNG | 3,205,636 | 3.206 |
+| 1024 無損 WebP | 3,531,716 | 3.532 |
+| 1024 無損 WebP＋Meshopt | 2,631,116 | 2.631 |
+| **採用：1024 PNG＋Meshopt** | **2,305,068** | **2.305** |
+
+總體積減少73.63%。原始檔主要來源：三張2048 PNG為6,856,676 bytes（78.44%），動畫1,097,136 bytes（12.55%）、網格512,116 bytes（5.86%）、JSON272,528 bytes、骨架矩陣2,688 bytes，其餘標頭與padding32 bytes。詳細資料見 `reports/model-size-breakdown.json`。
+
+三張貼圖（base color、normal、metallic/roughness）均以 Lanczos3 降至1024；保留PNG原有的顏色通道與材質設定，沒有再做有損色彩編碼。估計RGBA8含完整mipmap的三張貼圖記憶體由64 MiB降至16 MiB，這是理論估算，並非iPhone實測。降低解析度必然損失細節，已檢查遊戲尺寸截圖；模型色調與輪廓維持原樣。
+
+未執行 simplify、weld、reorder、quantize 或動畫重採樣。三角面仍為10,464，42個骨骼節點與全部6段動畫保留。優化腳本逐項比對網格屬性、動畫時間／數值及三角形面集合；Meshopt可能循環排列同一面的索引，但不改變繞向或拓樸。`Running` 長0.633333秒，原地循環，不移除骨盆擺動；遊戲以等比縮放及外層旋轉對齊原有跑道，保留身體比例與翹臀造型。
+
+壓縮選擇：
+
+- **Meshopt**：可壓縮網格、動畫與其他buffer，採無損資料編碼；Three.js以本機打包的MeshoptDecoder解碼，已通過實際載入及離線測試。
+- **Draco**：主要處理網格，原模型動畫資料比網格更大，因此這次未選用，也未宣稱量測其壓縮體積。
+- **無損WebP**：已實際比較，本模型比PNG更大，故不採用。
+- **KTX2/Basis**：可降低GPU貼圖記憶體，但需要轉碼器及額外的畫質／裝置支援驗證。本次PNG＋Meshopt已達1～3 MB目標，先採保守方案；未宣稱已測試KTX2。
+
+參考：[glTF Transform](https://gltf-transform.dev/cli)、[Three.js GLTFLoader](https://threejs.org/docs/pages/GLTFLoader.html)。
+
+格式驗證：原始與解碼後GLB均為0 errors、2 warnings（原檔已有的切線空間及非根skinned mesh警告）。Validator本身不支援驗證Meshopt壓縮buffer，因此另外解碼後再驗證；瀏覽器亦實際成功解碼。完整結果見 `reports/model-validation.json`。
+
+### 載入與FPS結果
+
+測試環境為桌機 Chromium 159、SwiftShader軟體WebGL；手機模擬390×844、DPR2（渲染上限1.75）、9 Mbps下載／80 ms延遲／4倍CPU節流。每次新建瀏覽器context、關閉Service Worker以量測冷載入，奔跑FPS取約6秒樣本，各情境執行一次；不是實體手機或長時間效能測試。
+
+| 情境 | 模型載入至動畫就緒 | 整頁至角色就緒 | 平均FPS | 95百分位幀時間 |
+| --- | ---: | ---: | ---: | ---: |
+| 原始模型／手機模擬 | 8.391秒 | 8.896秒 | 28.09 | 66.6 ms |
+| 優化模型／手機模擬 | 2.250秒 | 2.728秒 | 28.01 | 50.1 ms |
+| 優化模型／桌機1440×900、無節流 | 0.131秒 | 0.462秒 | 29.25 | 50.0 ms |
+
+模型載入時間在此模擬下減少約73.2%，FPS大致不變；沒有據此宣稱達到手機60 FPS。動畫正常播放、暫停凍結、重開歸零，手機尺寸下可換道，無JS錯誤，PWA離線可載入奶蛙。數據及截圖見 `reports/model-benchmark.json` 與同目錄PNG。
+
+iPhone Safari／主畫面App的真實下載、GPU FPS、發熱、長時間動畫、記憶體及不同機型表現仍待實機測試。
+
+可重現指令（優化、原始對照驗證及benchmark需要本機原始備份；從GitHub下載專案時，須先自行放入有使用權的原檔）：
+
+```sh
+npm ci
+npm run model:optimize
+npm run model:validate
+npm test
+npm run build
+npm run preview
+# 另一個終端機執行
+npm run test:e2e
+npm run model:benchmark
+```
+
+benchmark只暫時將原始檔放在本機dist比較，發布前需再次 `npm run build` 以清除比較檔。

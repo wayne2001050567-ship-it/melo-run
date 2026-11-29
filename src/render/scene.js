@@ -21,6 +21,14 @@ export class World {
     sun.position.set(-8, 15, 8);
     this.scene.add(sun);
     this.character = createCharacter(character);
+    // Read-only diagnostics for model loading and animation acceptance tests.
+    Object.defineProperty(this.renderer.domElement, "meloCharacter", {
+      get: () => ({
+        status: this.character.status,
+        animationTime: this.character.root.userData.animationTime || 0,
+        metrics: this.character.metrics,
+      }),
+    });
     this.scene.add(this.character.root);
     this.map = createMap(map);
     this.scene.add(this.map.root);
@@ -114,7 +122,7 @@ export class World {
     if (active) this.distance += dt * game.speed * 12;
     this.map.update(this.distance);
     this.character.root.position.x = (game.x ?? 1) * 2.3 - 2.3;
-    this.character.animate(game.elapsed || 0, active);
+    this.character.animate(game.elapsed || 0, active, dt, game.speed || 1);
     this.gates.position.z = -24 * (1 - (game.progress || 0));
     const p = game.pickup;
     Object.values(this.pickupIcons).forEach((icon) => (icon.visible = false));

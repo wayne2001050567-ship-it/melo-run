@@ -3,3 +3,7 @@ dist/
 test-results/
 playwright-report/
 .DS_Store
+
+# Keep private source models and local acceptance reports off the public repository.
+assets/models/original/
+reports/

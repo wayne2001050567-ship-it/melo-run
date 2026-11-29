@@ -15,7 +15,15 @@ export const BALANCE = Object.freeze({
   laneDuration: 0.16,
 });
 export const CHARACTERS = {
-  melo: { id: "melo", name: "小迷", factory: "geometric", modelUrl: null },
+  melo: {
+    id: "melo",
+    name: "奶蛙",
+    factory: "gltf",
+    modelUrl: "./models/sunny-wobble.glb",
+    animation: "Running",
+    height: 1.9,
+    rotationY: Math.PI,
+  },
 };
 export const MAPS = {
   studioStreet: {

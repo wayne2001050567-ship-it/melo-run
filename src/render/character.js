@@ -1,7 +1,7 @@
 import * as T from "three";
-import { loadModel } from "./assets.js";
+import { createGLTFCharacter } from "./gltf-character.js";
 import { animateGeometricRunner } from "./animations.js";
-export function createCharacter(def) {
+export function createGeometricCharacter() {
   const root = new T.Group(),
     limbs = [];
   const mat = (c) => new T.MeshLambertMaterial({ color: c });
@@ -32,17 +32,17 @@ export function createCharacter(def) {
     root.add(arm);
     limbs.push({ leg, arm, side });
   }
-  if (def.modelUrl)
-    loadModel(def.modelUrl)
-      .then((model) => {
-        root.clear();
-        root.add(model);
-      })
-      .catch(console.warn);
   return {
     root,
     animate(t, running) {
       animateGeometricRunner(root, limbs, t, running);
     },
   };
+}
+
+export function createCharacter(def) {
+  const fallback = createGeometricCharacter();
+  return def.modelUrl
+    ? createGLTFCharacter(def, fallback)
+    : { ...fallback, status: "ready", ready: Promise.resolve() };
 }

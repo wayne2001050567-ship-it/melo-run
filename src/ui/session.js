@@ -33,6 +33,11 @@ export class Game {
     this.runner.onEvent = (type, data) => this.event(type, data);
     bindInput(root.querySelector("#world"), this.runner);
     this.home();
+    this.world.character.ready.then(() => {
+      if (this.screen === "home") this.home();
+      if (this.world.character.status === "fallback")
+        this.feedback("奶蛙載入失敗，暫用幾何角色");
+    });
     let last = performance.now();
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.1);
@@ -89,7 +94,10 @@ export class Game {
       .join(
         "",
       )}</div><button class="primary" id="start">開始奔跑 <span>↗</span></button><div class="footer-row"><span>左右滑動換道 · 跑向正確級數</span><button id="sound" aria-label="切換音效">音效 ${this.settings.sound ? "開啟" : "關閉"}</button></div>${this.store.error ? '<p class="save-warning">無法保存本機紀錄，請檢查瀏覽器儲存空間。</p>' : ""}</section><footer class="home-footer">NOTE TO DEGREE <span>01 — 音名轉級數</span></footer>`;
-    this.panel.querySelector("#start").onclick = () => this.start();
+    const startButton = this.panel.querySelector("#start");
+    startButton.disabled = this.world.character.status === "loading";
+    if (startButton.disabled) startButton.textContent = "奶蛙載入中…";
+    startButton.onclick = () => this.start();
     this.panel.querySelector("#sound").onclick = () => {
       this.settings.sound = !this.settings.sound;
       this.persist();
