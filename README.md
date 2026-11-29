@@ -105,4 +105,4 @@ Vite 使用相對 base `./`，可部署在 repository 子路徑。Service Worker
 
 ## 工作室圖示
 
-安裝圖示與 favicon 使用使用者提供的工作室跑酷角色原圖；原始 PNG 保存在 `assets/branding/app-icon-source.png`。`public/` 中的 studio-v2 檔案為同一原圖的 512、192、180 與32像素縮圖，不重新繪製。圖片自帶圓角，因此 manifest 僅宣告 `any`，不將它標示為需要滿版安全區的 `maskable` 圖示。新版使用不同檔名，並隨正式建置加入離線快取；已安裝裝置上的圖示更新仍須實機確認。
+安裝圖示與 favicon 使用使用者提供的工作室跑酷角色原圖；原始 PNG 保存在 `assets/branding/app-icon-source-v3.png`。`public/` 中的 studio-v3 檔案為同一原圖的 512、192、180 與32像素縮圖，不重新繪製。圖片自帶圓角，因此 manifest 僅宣告 `any`，不將它標示為需要滿版安全區的 `maskable` 圖示。新版使用不同檔名，並隨正式建置加入離線快取；已安裝裝置上的圖示更新仍須實機確認。
