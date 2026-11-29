@@ -621,3 +621,181 @@ canvas {
   opacity: 0.65;
   cursor: wait;
 }
+/* Character lobby: one shared WebGL canvas, a DOM-aligned character stage. */
+.home-panel {
+  padding: calc(env(safe-area-inset-top) + 18px) 22px
+    calc(env(safe-area-inset-bottom) + 26px);
+  background: transparent;
+  gap: 10px;
+  justify-content: flex-start;
+}
+.home-panel > * {
+  flex-shrink: 0;
+}
+.home-panel .wordmark {
+  width: min(100%, 390px);
+  margin: 0;
+  text-align: left;
+}
+.home-panel .wordmark .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
+.home-panel .wordmark h1 {
+  font-size: 36px;
+  letter-spacing: -1.8px;
+  margin: 9px 0 5px;
+  line-height: 1;
+}
+.home-panel .wordmark h1 > span {
+  display: inline;
+  font-size: 36px;
+  margin-left: 8px;
+}
+.home-panel .wordmark .note {
+  font-size: 22px;
+  margin-top: 0;
+}
+.home-panel .wordmark p {
+  font-size: 11px;
+  letter-spacing: 3px;
+  margin: 0;
+  color: #7b8c76;
+}
+.character-showcase {
+  width: min(100%, 390px);
+  position: relative;
+}
+.character-stage {
+  height: 194px;
+  width: 100%;
+  touch-action: pan-y;
+}
+.character-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 6px;
+  gap: 12px;
+}
+.character-caption small {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #819078;
+}
+.character-caption h2 {
+  font-size: 25px;
+  letter-spacing: 3px;
+  margin: 3px 0 0;
+}
+.character-caption p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #819078;
+  margin: 0;
+  text-align: right;
+}
+.character-choices {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.character-choices button {
+  padding: 8px 14px;
+  border: 1px solid #bdcbb4;
+  background: #faf8ed;
+  border-radius: 18px;
+  font-size: 13px;
+}
+.character-choices button[aria-pressed="true"] {
+  background: #6e8c75;
+  color: #fff8e5;
+}
+.home-panel .home-card {
+  padding: 18px 20px;
+}
+.home-panel .stats {
+  padding: 12px 0;
+  justify-content: space-between;
+  gap: 16px;
+}
+.home-panel .stats strong {
+  font-size: 24px;
+}
+.home-panel .field-title {
+  margin: 13px 0 8px;
+}
+.home-panel .primary {
+  margin-top: 15px;
+}
+.home-panel .home-footer {
+  margin-top: 0;
+}
+#app[data-screen="home"] .vignette {
+  display: none;
+}
+@media (min-width: 760px) {
+  .home-panel {
+    display: grid;
+    grid-template-columns: minmax(280px, 470px) minmax(340px, 390px);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 7vw;
+    row-gap: 18px;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    min-height: 600px;
+  }
+  .home-panel .wordmark {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+  }
+  .home-panel .wordmark h1,
+  .home-panel .wordmark h1 > span {
+    font-size: 48px;
+  }
+  .home-panel .wordmark .note {
+    font-size: 27px;
+  }
+  .character-showcase {
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
+    align-self: center;
+  }
+  .character-stage {
+    height: clamp(270px, 46vh, 440px);
+  }
+  .character-caption {
+    padding: 5px 32px 0;
+  }
+  .character-caption h2 {
+    font-size: 32px;
+  }
+  .home-panel .home-card {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    width: 100%;
+  }
+  .home-panel .home-footer {
+    grid-column: 1;
+    grid-row: 3;
+    width: 100%;
+  }
+}
+@media (max-height: 740px) and (max-width: 759px) {
+  .home-panel {
+    padding-top: calc(env(safe-area-inset-top) + 13px);
+    gap: 8px;
+  }
+  .character-stage {
+    height: 174px;
+  }
+  .home-panel .home-card {
+    padding: 16px 18px;
+  }
+}

@@ -20,16 +20,31 @@ export class World {
     const sun = new T.DirectionalLight(0xfff0d7, 2);
     sun.position.set(-8, 15, 8);
     this.scene.add(sun);
+    this.characterDefinition = character;
     this.character = createCharacter(character);
+    this.presentation = "run";
+    this.lobbyCamera = new T.PerspectiveCamera(38, 1, 0.1, 30);
+    this.lobbyCamera.position.set(0, 1.35, 3.75);
+    this.lobbyCamera.lookAt(0, 0.95, 0);
+    this.lobbyPlatform = new T.Mesh(
+      new T.CylinderGeometry(0.88, 0.92, 0.09, 48),
+      new T.MeshLambertMaterial({ color: 0xd4dfc8 }),
+    );
+    this.lobbyPlatform.position.y = -0.05;
+    this.scene.add(this.lobbyPlatform);
     // Read-only diagnostics for model loading and animation acceptance tests.
     Object.defineProperty(this.renderer.domElement, "meloCharacter", {
       get: () => ({
         status: this.character.status,
         animationTime: this.character.root.userData.animationTime || 0,
         metrics: this.character.metrics,
+        presentation: this.presentation,
+        activeAnimation: this.character.activeAnimation,
+        rotationY: this.character.root.userData.visualRotation,
       }),
     });
     this.scene.add(this.character.root);
+    this.mapDefinition = map;
     this.map = createMap(map);
     this.scene.add(this.map.root);
     this.gates = new T.Group();
@@ -75,6 +90,57 @@ export class World {
     window.addEventListener("resize", this.resize);
     this.resize();
   }
+  setLobbyViewport(element) {
+    this.lobbyElement = element;
+  }
+  selectCharacter(def) {
+    if (this.characterDefinition.id === def.id) return this.character.ready;
+    this.scene.remove(this.character.root);
+    this.character.dispose?.();
+    this.characterDefinition = def;
+    this.character = createCharacter(def);
+    this.scene.add(this.character.root);
+    return this.character.ready;
+  }
+  renderLobby(dt) {
+    this.character.root.position.set(0, 0, 0);
+    this.character.animate(0, false, dt, 1);
+    this.map.root.visible = false;
+    this.gates.visible = false;
+    this.pickup.visible = false;
+    Object.values(this.pickupIcons).forEach((icon) => (icon.visible = false));
+    this.lobbyPlatform.visible = true;
+    this.scene.background.set(0xf0f2e7);
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, innerWidth, innerHeight);
+    this.renderer.clear();
+    const rect = this.lobbyElement?.getBoundingClientRect();
+    if (
+      !rect ||
+      rect.width <= 0 ||
+      rect.height <= 0 ||
+      rect.bottom < 0 ||
+      rect.top > innerHeight
+    )
+      return;
+    this.lobbyCamera.aspect = rect.width / rect.height;
+    this.lobbyCamera.updateProjectionMatrix();
+    this.renderer.setViewport(
+      rect.left,
+      innerHeight - rect.bottom,
+      rect.width,
+      rect.height,
+    );
+    this.renderer.setScissor(
+      Math.max(0, rect.left),
+      Math.max(0, innerHeight - rect.bottom),
+      Math.min(rect.width, innerWidth),
+      Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0),
+    );
+    this.renderer.setScissorTest(true);
+    this.renderer.render(this.scene, this.lobbyCamera);
+    this.renderer.setScissorTest(false);
+  }
   label(n) {
     const c = document.createElement("canvas");
     c.width = 256;
@@ -106,6 +172,19 @@ export class World {
     return mesh;
   }
   update(game, dt) {
+    const lobby = game.state === "idle" || game.state === "home";
+    this.presentation = lobby ? "lobby" : "run";
+    this.character.setPresentation?.(this.presentation);
+    if (lobby) {
+      this.renderLobby(dt);
+      return;
+    }
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, innerWidth, innerHeight);
+    this.scene.background.set(this.mapDefinition?.palette.sky ?? 0xdcebf0);
+    this.map.root.visible = true;
+    this.gates.visible = true;
+    this.lobbyPlatform.visible = false;
     if (game.question !== this.lastQuestion) {
       this.gates.clear();
       this.disposables.forEach((x) => x.dispose());

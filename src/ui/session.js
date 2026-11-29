@@ -68,11 +68,19 @@ export class Game {
     this.audio.enabled = this.settings.sound;
   }
   home() {
+    const entering = this.screen !== "home";
     this.screen = "home";
+    this.root.dataset.screen = "home";
     this.runner.state = "idle";
     this.hud.hidden = true;
     this.panel.className = "home-panel";
-    this.panel.innerHTML = `<header class="wordmark"><span class="eyebrow">MELO MUSIC STUDIO · 迷錄音樂工作室</span><h1>Melo<span>Run<span class="note">♪</span></span></h1><p>迷錄樂理跑酷</p></header><section class="card home-card"><div class="topline"><span>讓音樂，帶你往前。</span><span class="tag">VOL. 01</span></div><div class="stats"><div><small>累積金幣</small><strong><i>●</i> ${this.store.data.coins.toLocaleString()}</strong></div><div><small>最高紀錄 · 目前挑戰</small><strong>${this.best().toLocaleString()}</strong></div></div><div class="field-title">調性挑戰</div><div class="segmented" id="key-mode">${[
+    const selectedCharacter = this.world.characterDefinition;
+    const availableCharacters = Object.values(CHARACTERS).filter(
+      (def) =>
+        this.store.data.unlockedCharacters.includes(def.id) ||
+        def.id === selectedCharacter.id,
+    );
+    this.panel.innerHTML = `<header class="wordmark"><span class="eyebrow">MELO MUSIC STUDIO · 迷錄音樂工作室</span><h1>Melo<span>Run<span class="note">♪</span></span></h1><p>迷錄樂理跑酷</p></header><section class="character-showcase" aria-label="目前選用角色"><div id="character-stage" class="character-stage" role="img" aria-label="${selectedCharacter.name}的正面3D角色展示"></div><div class="character-caption"><div><small>目前角色</small><h2 id="character-name">${selectedCharacter.name}</h2></div><p>${selectedCharacter.lobby?.tagline || "準備好，一起出發。"}</p></div><div class="character-choices" ${availableCharacters.length < 2 ? "hidden" : ""} aria-label="選擇角色">${availableCharacters.map((def) => `<button data-character="${def.id}" aria-pressed="${def.id === selectedCharacter.id}">${def.name}</button>`).join("")}</div></section><section class="card home-card"><div class="topline"><span>選擇你的挑戰</span><span class="tag">LET’S RUN</span></div><div class="stats"><div><small>累積金幣</small><strong><i>●</i> ${this.store.data.coins.toLocaleString()}</strong></div><div><small>最高紀錄 · 目前挑戰</small><strong>${this.best().toLocaleString()}</strong></div></div><div class="field-title">調性挑戰</div><div class="segmented" id="key-mode">${[
       ["single", "單一調性"],
       ["mixed", "自訂混合"],
       ["all", "十二大調"],
@@ -94,6 +102,28 @@ export class Game {
       .join(
         "",
       )}</div><button class="primary" id="start">開始奔跑 <span>↗</span></button><div class="footer-row"><span>左右滑動換道 · 跑向正確級數</span><button id="sound" aria-label="切換音效">音效 ${this.settings.sound ? "開啟" : "關閉"}</button></div>${this.store.error ? '<p class="save-warning">無法保存本機紀錄，請檢查瀏覽器儲存空間。</p>' : ""}</section><footer class="home-footer">NOTE TO DEGREE <span>01 — 音名轉級數</span></footer>`;
+    if (entering) this.panel.scrollTop = 0;
+    this.world.setLobbyViewport(this.panel.querySelector("#character-stage"));
+    this.panel.querySelectorAll("[data-character]").forEach(
+      (button) =>
+        (button.onclick = () => {
+          const definition = CHARACTERS[button.dataset.character];
+          if (
+            !definition ||
+            definition.id === this.world.characterDefinition.id
+          )
+            return;
+          this.store.data.character = definition.id;
+          this.store.save();
+          const ready = this.world.selectCharacter(definition),
+            current = this.world.character;
+          this.home();
+          ready.then(() => {
+            if (this.world.character === current && this.screen === "home")
+              this.home();
+          });
+        }),
+    );
     const startButton = this.panel.querySelector("#start");
     startButton.disabled = this.world.character.status === "loading";
     if (startButton.disabled) startButton.textContent = "奶蛙載入中…";
@@ -144,6 +174,7 @@ export class Game {
     this.runMode = this.settings.mode;
     this.runner.start({ keys: this.runKeys, mode: this.runMode });
     this.screen = "play";
+    this.root.dataset.screen = "play";
     this.panel.innerHTML = "";
     this.panel.className = "";
     this.hud.hidden = false;

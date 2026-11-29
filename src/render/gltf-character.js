@@ -1,5 +1,6 @@
 import * as T from "three";
 import { loadAsset } from "./assets.js";
+import { createLobbyIdle } from "./lobby-animation.js";
 
 // The engine owns lane motion. This adapter owns model placement and animation only.
 export function createGLTFCharacter(def, fallback) {
@@ -7,16 +8,54 @@ export function createGLTFCharacter(def, fallback) {
   root.add(fallback.root);
   let mixer = null,
     action = null,
-    lastTime = 0;
+    lastTime = 0,
+    idleAction = null,
+    visual = null,
+    disposed = false;
+  let presentation = "run";
+  const applyPresentation = () => {
+    if (!mixer) return;
+    mixer.stopAllAction();
+    const active = presentation === "lobby" ? idleAction : action;
+    active.reset().play();
+    mixer.update(0);
+    visual.rotation.y =
+      presentation === "lobby"
+        ? (def.lobby?.rotationY ?? (def.rotationY || 0) + Math.PI)
+        : def.rotationY || 0;
+    root.userData.visualRotation = visual.rotation.y;
+  };
   const state = {
     root,
     status: "loading",
     error: null,
     metrics: null,
     ready: null,
+    activeAnimation: def.animation,
+    setPresentation(mode) {
+      if (mode === presentation) return;
+      presentation = mode;
+      state.activeAnimation = mode === "lobby" ? "LobbyIdle" : def.animation;
+      applyPresentation();
+    },
+    dispose() {
+      disposed = true;
+      mixer?.stopAllAction();
+      if (mixer && visual) mixer.uncacheRoot(visual.children[0]);
+      disposeTree(root);
+      root.clear();
+    },
     animate(time, running, dt = 0, speed = 1) {
       if (!mixer) {
         fallback.animate(time, running);
+        return;
+      }
+      if (presentation === "lobby") {
+        if (
+          !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+        )
+          mixer.update(Math.min(dt, 0.1));
+        root.userData.animationTime = idleAction.time;
         return;
       }
       if (time < lastTime) action.reset().play();
@@ -30,6 +69,10 @@ export function createGLTFCharacter(def, fallback) {
   state.ready = loadAsset(def.modelUrl)
     .then((asset) => {
       const model = asset.scene;
+      if (disposed) {
+        disposeTree(model);
+        return null;
+      }
       const clip = T.AnimationClip.findByName(asset.animations, def.animation);
       if (!clip) throw Error(`Missing animation: ${def.animation}`);
       // Uniform scaling preserves the authored silhouette, including the rear profile.
@@ -38,7 +81,7 @@ export function createGLTFCharacter(def, fallback) {
       const height = box.max.y - box.min.y;
       if (!Number.isFinite(height) || height <= 0)
         throw Error("Invalid character bounds");
-      const visual = new T.Group();
+      visual = new T.Group();
       const scale = def.height / height;
       model.position.x -= (box.min.x + box.max.x) / 2;
       model.position.z -= (box.min.z + box.max.z) / 2;
@@ -46,10 +89,11 @@ export function createGLTFCharacter(def, fallback) {
       visual.add(model);
       visual.scale.setScalar(scale);
       visual.rotation.y = def.rotationY || 0;
+      const idleClip = createLobbyIdle(model, def.lobby?.idle);
       mixer = new T.AnimationMixer(model);
+      idleAction = mixer.clipAction(idleClip);
       action = mixer.clipAction(clip);
-      action.play();
-      mixer.update(0);
+      applyPresentation();
       const skinned = [];
       model.traverse((node) => {
         if (node.isSkinnedMesh) {
@@ -91,6 +135,7 @@ export function createGLTFCharacter(def, fallback) {
       return state.metrics;
     })
     .catch((error) => {
+      if (disposed) return null;
       state.status = "fallback";
       state.error = error;
       root.userData.characterStatus = "fallback";
@@ -98,4 +143,28 @@ export function createGLTFCharacter(def, fallback) {
       return null;
     });
   return state;
+}
+
+function disposeTree(root) {
+  const geometries = new Set(),
+    materials = new Set(),
+    textures = new Set();
+  root.traverse((n) => {
+    if (n.geometry) geometries.add(n.geometry);
+    for (const m of n.material
+      ? Array.isArray(n.material)
+        ? n.material
+        : [n.material]
+      : []) {
+      materials.add(m);
+      for (const value of Object.values(m))
+        if (value?.isTexture) textures.add(value);
+    }
+  });
+  geometries.forEach((g) => g.dispose());
+  materials.forEach((m) => m.dispose());
+  textures.forEach((t) => {
+    t.dispose();
+    t.image?.close?.();
+  });
 }

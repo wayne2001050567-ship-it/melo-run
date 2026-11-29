@@ -23,6 +23,18 @@ export const CHARACTERS = {
     animation: "Running",
     height: 1.9,
     rotationY: Math.PI,
+    lobby: {
+      rotationY: 0,
+      tagline: "帶著音樂，一起向前。",
+      idle: {
+        bones: {
+          spine: "mixamorig:Spine2",
+          head: "mixamorig:Head",
+          leftArm: "mixamorig:LeftArm",
+          rightArm: "mixamorig:RightArm",
+        },
+      },
+    },
   },
 };
 export const MAPS = {
