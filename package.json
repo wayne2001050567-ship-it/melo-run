@@ -11,7 +11,9 @@
     "test:e2e": "playwright test",
     "model:optimize": "node scripts/optimize-character.js",
     "model:validate": "node scripts/validate-model.js",
-    "model:benchmark": "node scripts/benchmark-character.js"
+    "model:benchmark": "node scripts/benchmark-character.js",
+    "studio:optimize": "node scripts/optimize-studio.js",
+    "map:benchmark": "node scripts/benchmark-night-alley.js"
   },
   "dependencies": {
     "three": "^0.180.0"

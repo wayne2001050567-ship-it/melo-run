@@ -2,7 +2,13 @@ import { Game as Runner } from "../engine/game.js";
 import { World } from "../render/scene.js";
 import { PlayerStore } from "../storage/player.js";
 import { KEYS, pretty } from "../theory/note-degree.js";
-import { CHARACTERS, MAPS, ITEMS, BALANCE } from "../data/config.js";
+import {
+  CHARACTERS,
+  MAPS,
+  ITEMS,
+  BALANCE,
+  DEFAULT_MAP_ID,
+} from "../data/config.js";
 import { bindInput } from "../engine/input.js";
 import { AudioFeedback } from "./audio.js";
 export class Game {
@@ -23,7 +29,7 @@ export class Game {
       this.world = new World(
         root.querySelector("#world"),
         CHARACTERS[this.store.data.character] || CHARACTERS.melo,
-        MAPS[this.store.data.map] || MAPS.studioStreet,
+        MAPS[DEFAULT_MAP_ID],
       );
     } catch {
       this.panel.innerHTML =

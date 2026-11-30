@@ -22,6 +22,7 @@ export const CHARACTERS = {
     modelUrl: "./models/sunny-wobble.glb",
     animation: "Running",
     height: 1.9,
+    runScale: 1.35,
     rotationY: Math.PI,
     lobby: {
       rotationY: 0,
@@ -44,7 +45,37 @@ export const MAPS = {
     factory: "street",
     modelUrl: null,
     palette: { sky: 0xdcebf0, road: 0xe9e5d8, green: 0x8fa78b },
+    environment: {
+      sky: 0xdcebf0,
+      ground: 0x8d977a,
+      hemi: 2.4,
+      sun: 2,
+      sunColor: 0xfff0d7,
+      fogNear: 25,
+      fogFar: 105,
+      night: false,
+    },
   },
+};
+export const DEFAULT_MAP_ID = "meloNightAlley";
+MAPS.meloNightAlley = {
+  id: "meloNightAlley",
+  name: "迷錄夜巷",
+  factory: "night-alley",
+  modelUrl: "./models/melo-studio.glb",
+  frontRotationY: 0,
+  palette: { sky: 0x263746, road: 0x827868, green: 0x66846b },
+  environment: {
+    sky: 0x263746,
+    ground: 0x847254,
+    hemi: 1.65,
+    sun: 2.25,
+    sunColor: 0xffdca2,
+    fogNear: 32,
+    fogFar: 96,
+    night: true,
+  },
+  fallback: MAPS.studioStreet,
 };
 export const ITEMS = {
   shield: { id: "shield", label: "護盾", symbol: "◇", color: "#8dafce" },

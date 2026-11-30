@@ -799,3 +799,32 @@ canvas {
     padding: 16px 18px;
   }
 }
+/* Keep the lobby palette; only running HUD needs extra contrast at night. */
+.night-game #hud {
+  color: #fff5db;
+  text-shadow: 0 1px 5px #142331;
+}
+.night-game .hud-top > div:first-child,
+.night-game .hud-sub {
+  background: #20323bc9;
+  border: 1px solid #b1a58a22;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+.night-game .hud-sub {
+  margin-top: 8px;
+}
+.night-game .question,
+.night-game #effects,
+.night-game .hud-coins,
+.night-game #pause {
+  color: #2e4e46;
+  text-shadow: none;
+}
+.night-game .swipe-hint {
+  background: #f9f1d9d9;
+  text-shadow: none;
+}
+.night-game .vignette {
+  background: linear-gradient(180deg, #101d2d30, transparent 45%, #101a2220);
+}

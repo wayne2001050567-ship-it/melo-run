@@ -1,6 +1,7 @@
 import * as T from "three";
 import { createCharacter } from "./character.js";
 import { createMap } from "./map.js";
+import { RenderQuality } from "./render-quality.js";
 import { BALANCE, ITEMS } from "../data/config.js";
 export class World {
   constructor(container, character, map) {
@@ -8,7 +9,11 @@ export class World {
       antialias: true,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.quality = new RenderQuality({
+      deviceRatio: devicePixelRatio,
+      mobile: matchMedia("(pointer: coarse)").matches,
+    });
+    this.renderer.setPixelRatio(this.quality.ratio);
     container.append(this.renderer.domElement);
     this.scene = new T.Scene();
     this.scene.background = new T.Color(map.palette.sky);
@@ -16,13 +21,25 @@ export class World {
     this.camera = new T.PerspectiveCamera(53, 1, 0.1, 150);
     this.camera.position.set(0, 6.2, 14.5);
     this.camera.lookAt(0, 1, -12);
-    this.scene.add(new T.HemisphereLight(0xffffff, 0x8d977a, 2.4));
+    this.ambient = new T.HemisphereLight(0xffffff, 0x8d977a, 2.4);
+    this.scene.add(this.ambient);
     const sun = new T.DirectionalLight(0xfff0d7, 2);
     sun.position.set(-8, 15, 8);
     this.scene.add(sun);
+    this.sun = sun;
     this.characterDefinition = character;
     this.character = createCharacter(character);
     this.presentation = "run";
+    this.lobbyEnvironment = {
+      sky: 0xf0f2e7,
+      ground: 0x8d977a,
+      hemi: 2.4,
+      sun: 2,
+      sunColor: 0xfff0d7,
+      fogNear: 25,
+      fogFar: 105,
+      night: false,
+    };
     this.lobbyCamera = new T.PerspectiveCamera(38, 1, 0.1, 30);
     this.lobbyCamera.position.set(0, 1.35, 3.75);
     this.lobbyCamera.lookAt(0, 0.95, 0);
@@ -41,12 +58,24 @@ export class World {
         presentation: this.presentation,
         activeAnimation: this.character.activeAnimation,
         rotationY: this.character.root.userData.visualRotation,
+        renderScale: this.character.root.scale.x,
       }),
     });
     this.scene.add(this.character.root);
     this.mapDefinition = map;
     this.map = createMap(map);
     this.scene.add(this.map.root);
+    Object.defineProperty(this.renderer.domElement, "meloScene", {
+      get: () => ({
+        map: this.mapDefinition.id,
+        status: this.map.status || "ready",
+        metrics: this.map.metrics || null,
+        drawCalls: this.renderer.info.render.calls,
+        triangles: this.renderer.info.render.triangles,
+        pixelRatio: this.quality.ratio,
+        night: !!this.activeEnvironment?.night,
+      }),
+    });
     this.gates = new T.Group();
     this.scene.add(this.gates);
     this.disposables = [];
@@ -103,6 +132,7 @@ export class World {
     return this.character.ready;
   }
   renderLobby(dt) {
+    this.character.root.scale.setScalar(1);
     this.character.root.position.set(0, 0, 0);
     this.character.animate(0, false, dt, 1);
     this.map.root.visible = false;
@@ -171,7 +201,30 @@ export class World {
     this.disposables.push(material, mesh.geometry);
     return mesh;
   }
+  applyEnvironment(lobby) {
+    const env = lobby
+      ? this.lobbyEnvironment
+      : this.map.environment || this.mapDefinition.environment;
+    if (!env) return;
+    if (this.lastEnvironment === env) return;
+    this.lastEnvironment = env;
+    this.activeEnvironment = env;
+    this.scene.background.set(env.sky);
+    this.scene.fog.color.set(env.sky);
+    this.scene.fog.near = env.fogNear;
+    this.scene.fog.far = env.fogFar;
+    this.ambient.groundColor.set(env.ground);
+    this.ambient.intensity = env.hemi;
+    this.sun.color.set(env.sunColor);
+    this.sun.intensity = env.sun;
+    const night = !lobby && env.night;
+    if (this.nightHUD !== night) {
+      this.nightHUD = night;
+      document.querySelector("#app")?.classList.toggle("night-game", night);
+    }
+  }
   update(game, dt) {
+    this.applyEnvironment(game.state === "idle" || game.state === "home");
     const lobby = game.state === "idle" || game.state === "home";
     this.presentation = lobby ? "lobby" : "run";
     this.character.setPresentation?.(this.presentation);
@@ -181,7 +234,7 @@ export class World {
     }
     this.renderer.setScissorTest(false);
     this.renderer.setViewport(0, 0, innerWidth, innerHeight);
-    this.scene.background.set(this.mapDefinition?.palette.sky ?? 0xdcebf0);
+    this.character.root.scale.setScalar(this.characterDefinition.runScale || 1);
     this.map.root.visible = true;
     this.gates.visible = true;
     this.lobbyPlatform.visible = false;
@@ -199,7 +252,7 @@ export class World {
     }
     const active = game.state === "running";
     if (active) this.distance += dt * game.speed * 12;
-    this.map.update(this.distance);
+    this.map.update(this.distance, this.camera);
     this.character.root.position.x = (game.x ?? 1) * 2.3 - 2.3;
     this.character.animate(game.elapsed || 0, active, dt, game.speed || 1);
     this.gates.position.z = -24 * (1 - (game.progress || 0));
@@ -230,5 +283,7 @@ export class World {
       }
     }
     this.renderer.render(this.scene, this.camera);
+    if (this.quality.observe(dt, active))
+      this.renderer.setPixelRatio(this.quality.ratio);
   }
 }

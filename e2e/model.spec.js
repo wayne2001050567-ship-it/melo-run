@@ -63,6 +63,24 @@ test("奶蛙模型載入、奔跑、暫停、重開與離線", async ({ page, co
     .toBe("ready");
   await page.locator("#start").click();
   await expect(page.locator("#note")).toBeVisible();
+  await expect
+    .poll(
+      () =>
+        page
+          .locator("canvas")
+          .first()
+          .evaluate((c) => c.meloScene.status),
+      { timeout: 20000 },
+    )
+    .toBe("ready");
+  await expect
+    .poll(() =>
+      page
+        .locator("canvas")
+        .first()
+        .evaluate((c) => c.meloScene.night),
+    )
+    .toBe(true);
   await context.setOffline(false);
   expect(errors).toEqual([]);
 });
