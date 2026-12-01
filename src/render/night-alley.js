@@ -1,13 +1,14 @@
 import * as T from "three";
 import { loadAsset } from "./assets.js";
 import { createStreetMap } from "./street-map.js";
-import { ALLEY, studioPlacement } from "./maps-layout.js";
+import { ALLEY, studioPlacement, segmentZ } from "./maps-layout.js";
 import { InstancePool } from "./instance-pool.js";
 import {
   concreteTexture,
   brickTexture,
   glowTexture,
   signTexture,
+  studioSignTexture,
 } from "./night-textures.js";
 export function createNightAlley(def) {
   const root = new T.Group(),
@@ -80,13 +81,14 @@ export function createNightAlley(def) {
       [0, 0, 0],
       color,
     );
+  const studioSignMaterial=new T.MeshBasicMaterial({map:studioSignTexture(),toneMapped:false});
   const studios = [];
   for (let i = 0; i < ALLEY.segments; i++) {
     cube("road", materials.road, i, 0, -0.1, 0, 7, 0.18, 18);
     for (const side of [-1, 1]) {
       cube("curb", materials.curb, i, side * 4.125, -0.025, 0, 1.25, 0.25, 18);
       const studio = (i === 1 && side === 1) || (i === 5 && side === -1);
-      if (studio) studios.push({ segment: i, side, z: -4 });
+      if (studio) studios.push({ segment: i, side, z: -7 });
       const positions = studio ? [5] : [-4.6, 4.6];
       positions.forEach((z, j) => {
         const variant = (i * 5 + j + (side > 0 ? 2 : 0)) % 4,
@@ -246,6 +248,7 @@ export function createNightAlley(def) {
     }
   }
   pool.build();
+  let guest = null, guestMixer = null, guestDistance = 0;
   const state = {
     root,
     status: "loading",
@@ -265,6 +268,12 @@ export function createNightAlley(def) {
         : def.fallback.environment;
     },
     update(distance, camera) {
+      if(guest){
+        guest.position.z = -4 + segmentZ(distance, 0);
+        // Animation follows world travel, so pausing and countdown freeze the guest too.
+        guestMixer?.update(Math.min(.1, Math.max(0,distance-guestDistance)/12));
+        guestDistance=distance;
+      }
       if (state.status !== "fallback") pool.update(distance, camera);
       if (state.status !== "ready") fallback.update(distance);
     },
@@ -278,6 +287,7 @@ export function createNightAlley(def) {
         if (n.isMesh) meshes.push(n);
       });
       if (!meshes.length) throw Error("Studio contains no meshes");
+      const studioMaterials=meshes.map(mesh=>{const material=mesh.material.clone();material.emissive?.set(0xffd5a0);material.emissiveMap=material.map;material.emissiveIntensity=.22;return material;});
       studios.forEach(({ segment, side, z }) => {
         const placement = studioPlacement(bounds, side, z);
         const world = new T.Matrix4().compose(
@@ -293,7 +303,7 @@ export function createNightAlley(def) {
           pool.add(
             `studio-${index}`,
             mesh.geometry,
-            mesh.material,
+            studioMaterials[index],
             segment,
             [0, 0, 0],
             [1, 1, 1],
@@ -302,11 +312,16 @@ export function createNightAlley(def) {
             normalized.clone().multiply(mesh.matrixWorld),
           ),
         );
+        // A small projecting studio sign is readable from the approaching player's view.
+        const signX=side*(ALLEY.roadHalf+ALLEY.studioSetback+.65),signZ=z+4.2;
+        pool.add('studio-blade-sign',plane,studioSignMaterial,segment,[signX,3.5,signZ],[1.1,1.85,1]);
+        cube('trim',materials.trim,segment,signX+side*.3,4.46,signZ,.9,.06,.07);
         state.metrics.studioBounds.push({
           side,
           innerEdge: placement.innerEdge,
           minY: 0.1,
           height: placement.height,
+          signInnerEdge:Math.abs(signX)-.55,
           frontDirection: side === 1 ? "left-forward" : "right-forward",
           x: placement.x,
           z,
@@ -325,6 +340,25 @@ export function createNightAlley(def) {
       fallback.root.visible = false;
       root.remove(fallback.root);
       night.visible = true;
+      // Only the requested student is added; the lobby never fetches this asset.
+      state.guestReady = loadAsset(`${import.meta.env.BASE_URL}models/mengmeng.glb`).then(asset=>{
+        guest=new T.Group();
+        const model=asset.scene;
+        model.updateMatrixWorld(true);
+        const bounds=new T.Box3().setFromObject(model), size=bounds.getSize(new T.Vector3());
+        const scale=1.75/size.y;
+        model.position.set(-(bounds.min.x+bounds.max.x)/2,-bounds.min.y,-(bounds.min.z+bounds.max.z)/2);
+        guest.add(model);guest.scale.setScalar(scale);
+        guest.position.set(4.28,.12,-4+segmentZ(0,0));guest.rotation.y=-.45;
+        guest.userData.name='萌萌';night.add(guest);
+        const clip=T.AnimationClip.findByName(asset.animations,'Walking');
+        if(clip){
+          // Strip root translation to keep the background guest on the sidewalk.
+          const idle=clip.clone();idle.tracks=idle.tracks.filter(t=>!t.name.endsWith('.position')||!/(hips|root)/i.test(t.name));
+          guestMixer=new T.AnimationMixer(model);guestMixer.clipAction(idle).play();
+        }
+        state.metrics.guest={name:'萌萌',status:'ready',height:1.75,x:4.28};
+      }).catch(error=>{state.metrics.guest={name:'萌萌',status:'unavailable'};console.warn('萌萌背景角色載入失敗',error);});
       return state.metrics;
     })
     .catch((error) => {

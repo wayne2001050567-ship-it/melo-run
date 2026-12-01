@@ -52,7 +52,8 @@ export class InstancePool {
   }
   build() {
     for (const batch of this.batches.values()) {
-      if (batch.mesh) continue;
+      if (batch.mesh && batch.mesh.instanceMatrix.count >= batch.records.length) continue;
+      if(batch.mesh){this.root.remove(batch.mesh);batch.mesh.dispose();}
       const mesh = new T.InstancedMesh(
         batch.geometry,
         batch.material,

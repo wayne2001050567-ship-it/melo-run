@@ -77,3 +77,11 @@ export function signTexture(text) {
     ctx.fillText("巷 弄 日 常", s / 2, 174);
   });
 }
+
+export function studioSignTexture(){
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=512;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#50382C';ctx.fillRect(0,0,256,512);ctx.strokeStyle='#D5A34D';ctx.lineWidth=5;ctx.strokeRect(10,10,236,492);
+ ctx.fillStyle='#D5A34D';ctx.textAlign='center';ctx.font='bold 37px sans-serif';ctx.fillText('MELO',128,74);
+ ctx.fillStyle='#F2E3C8';ctx.font='bold 112px sans-serif';ctx.fillText('迷',128,225);ctx.fillText('錄',128,355);ctx.font='26px sans-serif';ctx.fillText('音樂工作室',128,450);
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;return map;
+}

@@ -1,0 +1,14 @@
+import {NodeIO} from '@gltf-transform/core';
+import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions';
+import {textureCompress,prune} from '@gltf-transform/functions';
+import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer';
+import sharp from 'sharp';
+import {writeFile} from 'node:fs/promises';
+await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready]);
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
+const doc=await io.read(process.argv[2]);
+for(const a of doc.getRoot().listAnimations())if(a.getName()!=='Walking')a.dispose();
+await doc.transform(prune(),textureCompress({encoder:sharp,targetFormat:'webp',resize:[1024,1024],quality:82}));
+doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE});
+const bytes=await io.writeBinary(doc);await writeFile('public/models/mengmeng.glb',bytes);
+console.log(JSON.stringify({bytes:bytes.length,textures:doc.getRoot().listTextures().map(t=>({size:t.getSize(),bytes:t.getImage().length}))}));

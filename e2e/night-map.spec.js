@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+test.use({serviceWorkers:"block"});
 test("夜巷載入、跑道淨空、批次固定、放大角色及原功能", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
+  await page.locator("#start").click();
   await expect
     .poll(() => page.locator("canvas").evaluate((c) => c.meloScene.status), {
       timeout: 25000,
@@ -15,7 +17,7 @@ test("夜巷載入、跑道淨空、批次固定、放大角色及原功能", as
   expect(
     initial.studioBounds.every((b) => b.innerEdge > 3.5 && b.minY >= 0),
   ).toBe(true);
-  await page.locator("#start").click();
+  await expect(page.locator("#note")).toBeVisible({timeout:15000});
   await page.waitForTimeout(250);
   expect(await page.locator("canvas").evaluate((c) => c.meloScene.night)).toBe(
     true,
@@ -45,11 +47,11 @@ test("夜巷載入、跑道淨空、批次固定、放大角色及原功能", as
 test("工作室失敗使用原城市地圖，仍可開始答題", async ({ page }) => {
   await page.route("**/models/melo-studio.glb", (route) => route.abort());
   await page.goto("/");
+  await page.locator("#start").click();
   await expect
     .poll(() => page.locator("canvas").evaluate((c) => c.meloScene.status))
     .toBe("fallback");
-  await page.locator("#start").click();
-  await expect(page.locator("#note")).toBeVisible();
+  await expect(page.locator("#note")).toBeVisible({timeout:15000});
   expect(await page.locator("canvas").evaluate((c) => c.meloScene.night)).toBe(
     false,
   );

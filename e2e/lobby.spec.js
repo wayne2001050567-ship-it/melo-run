@@ -23,9 +23,7 @@ test("角色大廳正面展示、待機、遊戲切換與返回", async ({ page 
     .locator("canvas")
     .evaluate((c) => c.meloCharacter.animationTime);
   await page.waitForTimeout(180);
-  expect(
-    await page.locator("canvas").evaluate((c) => c.meloCharacter.animationTime),
-  ).not.toBe(before);
+  await expect.poll(() => page.locator("canvas").evaluate(c => c.meloCharacter.animationTime)).not.toBe(before);
   await page.screenshot({ path: "test-results/lobby-mobile.png" });
   await page.locator("#start").click();
   await expect

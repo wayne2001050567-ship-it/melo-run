@@ -1,0 +1,2 @@
+import * as T from 'three';
+export function woodDisplayTexture(){const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');ctx.fillStyle='#976b49';ctx.fillRect(0,0,128,128);ctx.strokeStyle='#50382c38';ctx.lineWidth=2;for(let y=14;y<128;y+=22){ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(30,y-4,86,y+4,128,y);ctx.stroke();}const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;return texture;}

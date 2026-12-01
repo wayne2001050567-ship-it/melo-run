@@ -36,7 +36,7 @@ test("工作室校正地面與比例，兩側旋轉後都不侵入跑道", () =>
     assert(p.innerEdge >= ALLEY.roadHalf + 0.4);
     const normalized = bounds.clone().applyMatrix4(p.normalizer);
     assert(Math.abs(normalized.min.y) < 1e-6);
-    assert(Math.abs(normalized.getSize(new T.Vector3()).x - 6) < 1e-6);
+    assert(Math.abs(normalized.getSize(new T.Vector3()).x - ALLEY.studioWidth) < 1e-6);
     const front = new T.Vector3(0, 0, 1).applyAxisAngle(
       new T.Vector3(0, 1, 0),
       p.yaw,
@@ -114,4 +114,13 @@ test("鏡頭裁切只縮短繪製清單，不移除池中實例或改變顏色",
   assert.equal(root.children[0].count, 1);
   assert(root.children[0].instanceColor.array[1] > 0.9);
   pool.dispose();
+});
+
+test('招牌加入既有批次時擴容，更新不超出 GPU buffer',()=>{
+ const root=new T.Group(),pool=new InstancePool(root),g=new T.BoxGeometry(),m=new T.MeshBasicMaterial();
+ pool.add('trim',g,m,0);pool.build();
+ pool.add('trim',g,m,1);pool.build();pool.update(1);
+ assert.equal(pool.batches.get('trim').mesh.instanceMatrix.count,2);
+ assert.equal(root.children.length,1);
+ pool.dispose();
 });

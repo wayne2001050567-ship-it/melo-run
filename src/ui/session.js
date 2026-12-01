@@ -10,6 +10,7 @@ import {
   DEFAULT_MAP_ID,
 } from "../data/config.js";
 import { bindInput } from "../engine/input.js";
+import { StartCountdown } from "./countdown.js";
 import { AudioFeedback } from "./audio.js";
 export class Game {
   constructor(root) {
@@ -44,10 +45,18 @@ export class Game {
       if (this.world.character.status === "fallback")
         this.feedback("奶蛙載入失敗，暫用幾何角色");
     });
+    const suspendStart=()=>{if(this.screen!=="countdown")return;this.startSuspended=true;this.countdown?.pause();this.drawCountdown();};
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendStart();});
+    window.addEventListener('blur',suspendStart);
     let last = performance.now();
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.1);
       last = now;
+      if(this.screen==='countdown'&&this.countdown){
+        const changed=this.countdown.update(dt);
+        if(this.countdown.done){this.countdown=null;this.pendingStart=null;this.beginRun();}
+        else if(changed)this.drawCountdown();
+      }
       this.runner.update(dt);
       this.world.update(this.runner, dt);
       this.hudTime = (this.hudTime || 0) + dt;
@@ -74,6 +83,7 @@ export class Game {
     this.audio.enabled = this.settings.sound;
   }
   home() {
+    this.pendingStart=null;this.countdown=null;this.startSuspended=false;
     const entering = this.screen !== "home";
     this.screen = "home";
     this.root.dataset.screen = "home";
@@ -171,7 +181,25 @@ export class Game {
         }),
     );
   }
-  start() {
+  async start() {
+    if(this.pendingStart)return;
+    const token={};this.pendingStart=token;this.startSuspended=false;
+    this.audio.enabled=this.settings.sound;this.audio.unlock();
+    this.screen='countdown';this.root.dataset.screen='countdown';this.runner.state='countdown';this.hud.hidden=true;
+    this.panel.className='countdown-overlay preparing';this.drawCountdown();
+    await this.world.prepareRun();
+    if(this.pendingStart!==token||this.screen!=='countdown')return;
+    this.countdown=new StartCountdown(3);if(this.startSuspended||document.hidden)this.countdown.pause();
+    this.panel.className='countdown-overlay';this.drawCountdown();
+  }
+  drawCountdown(){
+    if(this.screen!=='countdown')return;
+    const paused=this.startSuspended||this.countdown?.paused;
+    this.panel.innerHTML=`<section class="countdown-card" role="status" aria-live="polite"><span class="eyebrow">MELO MUSIC STUDIO</span><div id="countdown-value" class="countdown-value">${this.countdown?this.countdown.value:'♪'}</div><p>${paused?'準備好，再一起出發。':this.countdown?'準備出發':'準備工作室場景…'}</p>${paused?'<button id="continue-countdown" class="primary">繼續倒數</button>':''}<button id="cancel-start" class="text-button">返回大廳</button></section>`;
+    this.panel.querySelector('#cancel-start').onclick=()=>this.home();
+    const resume=this.panel.querySelector('#continue-countdown');if(resume)resume.onclick=()=>{this.audio.unlock();this.startSuspended=false;this.countdown?.resume();this.drawCountdown();};
+  }
+  beginRun() {
     this.audio.enabled = this.settings.sound;
     this.audio.unlock();
     this.runId =
@@ -247,11 +275,13 @@ export class Game {
       this.panel.innerHTML = "";
     }
     if (type === "over") {
+      this.feedback("再試一次，一起找到正確級數。", null, true);
       this.settle();
       this.results();
     }
   }
-  feedback(text, alternate) {
+  feedback(text, alternate, error = false) {
+    this.toast.classList.toggle("error", error);
     this.toast.textContent = alternate || text;
     this.toast.classList.remove("show");
     void this.toast.offsetWidth;

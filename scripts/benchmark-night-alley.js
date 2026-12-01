@@ -40,7 +40,6 @@ try {
     await page.waitForSelector("canvas", { timeout: 10000 });
     await page.waitForFunction(
       () =>
-        document.querySelector("canvas")?.meloScene.status === "ready" &&
         document.querySelector("canvas").meloCharacter.status === "ready",
       null,
       { timeout: 60000 },
@@ -55,6 +54,8 @@ try {
     });
     await page.locator('[data-mode="classic"]').click();
     await page.locator("#start").click();
+    await page.waitForSelector("#note", {timeout:60000});
+    await page.waitForFunction(()=>document.querySelector('canvas').meloScene.status==='ready' && document.querySelector('canvas').meloScene.metrics?.guest?.status==='ready',null,{timeout:30000});
     await page.evaluate(() => {
       let lane = 1;
       window.__nightSolver = setInterval(() => {

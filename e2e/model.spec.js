@@ -21,6 +21,7 @@ test("奶蛙模型載入、奔跑、暫停、重開與離線", async ({ page, co
   expect(metrics.joints).toBe(42);
   expect(metrics.triangles).toBe(10464);
   await page.locator("#start").click();
+  await expect(page.locator("#note")).toBeVisible({timeout:15000});
   await page.waitForTimeout(300);
   const before = await page
     .locator("canvas")
@@ -85,7 +86,9 @@ test("奶蛙模型載入、奔跑、暫停、重開與離線", async ({ page, co
   expect(errors).toEqual([]);
 });
 
-test("模型下載失敗仍可使用幾何角色遊玩", async ({ page }) => {
+test.describe("下載失敗備援",()=>{
+ test.use({serviceWorkers:"block"});
+ test("模型下載失敗仍可使用幾何角色遊玩", async ({ page }) => {
   await page.route("**/models/sunny-wobble.glb", (route) => route.abort());
   await page.goto("/");
   await expect
@@ -98,4 +101,6 @@ test("模型下載失敗仍可使用幾何角色遊玩", async ({ page }) => {
     .toBe("fallback");
   await page.locator("#start").click();
   await expect(page.locator("#note")).toBeVisible();
+});
+
 });
