@@ -1,0 +1,16 @@
+import {NodeIO} from '@gltf-transform/core';
+import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions';
+import {textureCompress} from '@gltf-transform/functions';
+import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer';
+import sharp from 'sharp';
+import {writeFile,mkdir,stat} from 'node:fs/promises';
+await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready]);
+if(!process.argv[2])throw Error('Provide the source GLB path.');
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
+const doc=await io.read(process.argv[2]);
+await doc.transform(textureCompress({encoder:sharp,targetFormat:'webp',resize:[1024,1024],quality:82}));
+doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE});
+const bytes=await io.writeBinary(doc);
+await writeFile('public/models/mystery-student.glb',bytes);
+const report={sourceBytes:(await stat(process.argv[2])).size,bytes:bytes.length,animations:doc.getRoot().listAnimations().map(a=>a.getName()),triangles:doc.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).reduce((n,p)=>n+(p.getIndices()?.getCount()||p.getAttribute('POSITION').getCount())/3,0),joints:doc.getRoot().listSkins()[0].listJoints().length,textures:doc.getRoot().listTextures().map(t=>({size:t.getSize(),bytes:t.getImage().length}))};
+await mkdir('reports',{recursive:true});await writeFile('reports/student-model.json',JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));

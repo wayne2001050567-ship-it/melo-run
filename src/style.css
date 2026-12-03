@@ -930,3 +930,15 @@ button { min-height: 44px; }
   .question { margin-top: 6px; padding: 6px 12px; width: 132px; }
   .question strong { font-size: 30px; }
 }
+
+.character-caption > div { min-width: 0; }
+#character-name { overflow-wrap: anywhere; }
+.character-choices button { min-height: 44px; }
+@media (max-width: 759px) {
+  .character-caption h2 { font-size: 22px; letter-spacing: 1px; }
+  .character-caption p { max-width: 42%; font-size: 11px; }
+}
+
+@media (max-width: 759px) { .character-stage { height: 120px; } .character-choices { padding-top: 6px; } }
+
+@media (max-width: 759px) { .character-caption { flex-wrap: wrap; } }

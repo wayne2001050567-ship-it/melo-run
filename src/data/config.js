@@ -41,6 +41,24 @@ export const CHARACTERS = {
     },
   },
 };
+CHARACTERS.mysteryStudent = {
+  id: "mysteryStudent",
+  name: "神秘女國中生",
+  availableByDefault: true,
+  factory: "gltf",
+  modelUrl: "./models/mystery-student.glb",
+  animation: "Running",
+  height: 1.9,
+  runScale: 1.35,
+  rotationY: Math.PI,
+  inPlaceAnimation: true,
+  lobby: {
+    rotationY: 0,
+    animation: "Walking",
+    animationSpeed: 0.45,
+    tagline: "跟著節奏，一起出發。",
+  },
+};
 export const MAPS = {
   studioStreet: {
     id: "studioStreet",

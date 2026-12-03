@@ -41,7 +41,7 @@ export class Game {
     this.world.character.ready.then(() => {
       if (this.screen === "home") this.home();
       if (this.world.character.status === "fallback")
-        this.feedback("奶蛙載入失敗，暫用幾何角色");
+        this.feedback(`${this.world.characterDefinition.name}載入失敗，暫用幾何角色`);
     });
     const suspendStart=()=>{if(this.screen!=="countdown")return;this.startSuspended=true;this.countdown?.pause();this.drawCountdown();};
     document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendStart();});
@@ -91,6 +91,7 @@ export class Game {
     const selectedCharacter = this.world.characterDefinition;
     const availableCharacters = Object.values(CHARACTERS).filter(
       (def) =>
+        def.availableByDefault ||
         this.store.data.unlockedCharacters.includes(def.id) ||
         def.id === selectedCharacter.id,
     );
@@ -133,14 +134,16 @@ export class Game {
             current = this.world.character;
           this.home();
           ready.then(() => {
-            if (this.world.character === current && this.screen === "home")
+            if (this.world.character === current && this.screen === "home") {
               this.home();
+              if (current.status === "fallback") this.feedback(`${definition.name}載入失敗，暫用幾何角色`);
+            }
           });
         }),
     );
     const startButton = this.panel.querySelector("#start");
     startButton.disabled = this.world.character.status === "loading";
-    if (startButton.disabled) startButton.textContent = "奶蛙載入中…";
+    if (startButton.disabled) startButton.textContent = `${selectedCharacter.name}載入中…`;
     startButton.onclick = () => this.start();
     this.panel.querySelector("#sound").onclick = () => {
       this.settings.sound = !this.settings.sound;

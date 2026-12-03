@@ -260,3 +260,15 @@ Metal手機模擬另套用9 Mbps／80 ms網路條件，整頁至模型就緒約9
 本次驗證：32項單元測試通過；Chromium完整14項案例通過。最後工作室與矮手機調整後，Chromium／WebKit各重驗9項受影響案例全部通過，WebKit其餘5項既有流程亦通過。包含離線PWA重載、模型失敗備援、1／2／3／5倍速、沙漏恢復，以及HUD與3D答案牌的投影淨空檢查。快取版本為 `melo-run-1bbfe7cdb7a4a387`。實機iPhone觸控與實際FPS仍未驗證；Vite既有Three.js大型分塊警告仍存在。發布由既有 GitHub Pages 工作流程執行，部署結果以 GitHub Actions 為準。
 
 最終SwiftShader量測：手機9 Mbps／80 ms／CPU 4倍降速約22.3 FPS，桌面約17.2 FPS，兩者最後取樣為24 Draw Calls、無腳本錯誤。此為軟體渲染，不能代表iPhone實機FPS。模型檔案大小不變：工作室7,645,468 bytes、萌萌869,084 bytes。完整本機紀錄在 `reports/tempo-validation.json` 與 `reports/night-alley-swiftshader-benchmark.json`。
+
+## 首頁角色選擇：神秘女國中生（2026-12-03）
+
+首頁可直接切換「奶蛙」與「神秘女國中生」，不需解鎖或消耗金幣。新角色以 `availableByDefault` 提供給所有玩家，舊存檔也會顯示；選擇沿用 v1 存檔的 `character` 欄位，保留金幣、紀錄與設定。切換時只載入選用模型，並處理快速連續切換的過期載入結果。
+
+使用者提供的學生模型保留Running與Walking動畫：首頁以0.45倍播放Walking，遊戲使用Running；根骨骼水平位移固定，跑道移動仍由遊戲引擎控制。奶蛙原有待機與奔跑動畫不變。
+
+原檔10,662,404 bytes，經1024×1024 WebP貼圖及Meshopt壓縮後為495,476 bytes，保留3,000個三角面與44個骨骼。正式檔為 `public/models/mystery-student.glb`；可用 `node scripts/prepare-student.js /path/to/source.glb` 重建。原始檔不會被修改或公開提交。
+
+相關檔案：`src/data/config.js`、`src/ui/session.js`、`src/render/gltf-character.js`、`src/style.css`、`scripts/prepare-student.js`、`tests/model.test.js`、`e2e/characters.spec.js`。正式建置會將新角色納入PWA快取。
+
+新角色驗證：33項單元測試、16項Chromium完整案例與5項WebKit角色／動畫／離線案例通過；含舊存檔金幣保留、快速連續選角、重新載入記住選擇及手機／桌面版面。最終資源清理調整已於WebKit重驗，快取版本為 `melo-run-6b8d5b29537a8e5f`。此角色更新透過既有 GitHub Pages 工作流程發布，部署狀態以 GitHub Actions 為準。

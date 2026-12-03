@@ -35,7 +35,7 @@ export function createGLTFCharacter(def, fallback) {
     setPresentation(mode) {
       if (mode === presentation) return;
       presentation = mode;
-      state.activeAnimation = mode === "lobby" ? "LobbyIdle" : def.animation;
+      state.activeAnimation = mode === "lobby" ? def.lobby?.animation || "LobbyIdle" : def.animation;
       applyPresentation();
     },
     dispose() {
@@ -73,7 +73,7 @@ export function createGLTFCharacter(def, fallback) {
         disposeTree(model);
         return null;
       }
-      const clip = T.AnimationClip.findByName(asset.animations, def.animation);
+      const clip = inPlace(T.AnimationClip.findByName(asset.animations, def.animation), def.inPlaceAnimation);
       if (!clip) throw Error(`Missing animation: ${def.animation}`);
       // Uniform scaling preserves the authored silhouette, including the rear profile.
       model.updateMatrixWorld(true);
@@ -89,9 +89,13 @@ export function createGLTFCharacter(def, fallback) {
       visual.add(model);
       visual.scale.setScalar(scale);
       visual.rotation.y = def.rotationY || 0;
-      const idleClip = createLobbyIdle(model, def.lobby?.idle);
+      const idleClip = def.lobby?.animation
+        ? inPlace(T.AnimationClip.findByName(asset.animations, def.lobby.animation), def.inPlaceAnimation)
+        : createLobbyIdle(model, def.lobby?.idle);
+      if (!idleClip) throw Error(`Missing lobby animation: ${def.lobby.animation}`);
       mixer = new T.AnimationMixer(model);
       idleAction = mixer.clipAction(idleClip);
+      idleAction.setEffectiveTimeScale(def.lobby?.animationSpeed || 1);
       action = mixer.clipAction(clip);
       applyPresentation();
       const skinned = [];
@@ -139,7 +143,7 @@ export function createGLTFCharacter(def, fallback) {
       state.status = "fallback";
       state.error = error;
       root.userData.characterStatus = "fallback";
-      console.warn("奶蛙模型載入失敗，使用幾何角色", error);
+      console.warn(`${def.name}模型載入失敗，使用幾何角色`, error);
       return null;
     });
   return state;
@@ -148,9 +152,11 @@ export function createGLTFCharacter(def, fallback) {
 function disposeTree(root) {
   const geometries = new Set(),
     materials = new Set(),
-    textures = new Set();
+    textures = new Set(),
+    skeletons = new Set();
   root.traverse((n) => {
     if (n.geometry) geometries.add(n.geometry);
+    if (n.isSkinnedMesh) skeletons.add(n.skeleton);
     for (const m of n.material
       ? Array.isArray(n.material)
         ? n.material
@@ -161,10 +167,25 @@ function disposeTree(root) {
         if (value?.isTexture) textures.add(value);
     }
   });
+  skeletons.forEach((s) => s.dispose());
   geometries.forEach((g) => g.dispose());
   materials.forEach((m) => m.dispose());
   textures.forEach((t) => {
     t.dispose();
     t.image?.close?.();
   });
+}
+
+// Keep authored gait and vertical bounce while the engine owns road travel.
+function inPlace(clip, enabled) {
+  if (!clip || !enabled) return clip;
+  const result = clip.clone();
+  for (const track of result.tracks) {
+    if (!/(hips|root)\.position$/i.test(track.name)) continue;
+    for (let i = 3; i < track.values.length; i += 3) {
+      track.values[i] = track.values[0];
+      track.values[i + 2] = track.values[2];
+    }
+  }
+  return result;
 }
