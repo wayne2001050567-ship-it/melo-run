@@ -26,6 +26,10 @@ export class Game {
       x: 1,
       progress: 0,
       elapsed: 0,
+      distance: 0,
+      currentBaseSpeed: 1,
+      speedMultiplier: 1,
+      lastSlowSpawn: -Infinity,
       shield: false,
       slow: 0,
       double: 0,
@@ -37,13 +41,10 @@ export class Game {
     this.next();
   }
   get baseSpeed() {
-    return Math.min(
-      B.maxSpeed,
-      1 + Math.floor(this.correct / B.speedEvery) * B.speedStep,
-    );
+    return 1 + Math.floor(this.correct / B.speedEvery) * B.speedStep;
   }
   get speed() {
-    return this.baseSpeed * (this.slow > 0 ? B.slowFactor : 1);
+    return this.currentBaseSpeed * this.speedMultiplier;
   }
   next() {
     this.question = this.generator.generate({
@@ -54,8 +55,15 @@ export class Game {
     this.progress = 0;
     this.pickup = null;
     if (this.mode === "items" && this.rng() < B.itemChance) {
+      const eligible = this.slow === 0 && this.elapsed - this.lastSlowSpawn >= B.slowCooldown;
+      const roll = this.rng();
+      const kind = eligible && roll < B.slowWeight
+        ? "slow"
+        : (eligible ? (roll - B.slowWeight) / (1 - B.slowWeight) : roll) < 0.5
+          ? "shield" : "double";
+      if (kind === "slow") this.lastSlowSpawn = this.elapsed;
       this.pickup = {
-        kind: ["shield", "slow", "double"][Math.floor(this.rng() * 3)],
+        kind,
         lane: Math.floor(this.rng() * 3),
       };
     } else if (this.rng() < B.coinChance) {
@@ -83,7 +91,12 @@ export class Game {
     if (this.state !== "running" || !Number.isFinite(dt) || dt <= 0) return;
     let left = Math.min(dt, 0.25);
     while (left > 1e-8 && this.state === "running") {
-      const step = Math.min(left, 1 / 120);
+      // Stop exactly at each pickup/answer boundary, then consume the remaining
+      // frame against the next question. No discarded overshoot at high speed.
+      const boundary = this.pickup && !this.pickup.taken && this.progress < B.pickupProgress
+        ? B.pickupProgress : 1;
+      const speed = this.speed;
+      const step = Math.min(left, 1 / 120, (boundary - this.progress) * B.reaction / speed);
       left -= step;
       this.x +=
         Math.sign(this.lane - this.x) *
@@ -92,24 +105,31 @@ export class Game {
       this.slow = Math.max(0, this.slow - step);
       this.double = Math.max(0, this.double - step);
       const before = this.progress;
-      this.progress += (step * this.speed) / B.reaction;
+      this.progress += (step * speed) / B.reaction;
+      this.distance += step * speed * 12;
+      this.currentBaseSpeed += (this.baseSpeed - this.currentBaseSpeed) * (1 - Math.exp(-step / B.speedSmoothing));
+      const multiplier = this.slow > 0 ? B.slowFactor : 1;
+      this.speedMultiplier += (multiplier - this.speedMultiplier) * (1 - Math.exp(-step / B.slowSmoothing));
       if (
         this.pickup &&
         !this.pickup.taken &&
         before < B.pickupProgress &&
-        this.progress >= B.pickupProgress
+        this.progress >= B.pickupProgress - 1e-10
       ) {
         this.pickup.taken = true;
         if (Math.abs(this.x - this.pickup.lane) < 0.35)
           this.collect(this.pickup.kind);
       }
-      if (this.progress >= 1) this.answer();
+      if (this.progress >= 1 - 1e-10) this.answer();
     }
   }
   collect(kind) {
     if (kind === "coin") this.coins++;
     if (kind === "shield") this.shield = true;
-    if (kind === "slow") this.slow = B.slowDuration;
+    if (kind === "slow") {
+      if (this.slow > 0) return;
+      this.slow = B.slowDuration;
+    }
     if (kind === "double") this.double = B.doubleDuration;
     this.onEvent("pickup", kind);
   }
@@ -125,7 +145,7 @@ export class Game {
       this.coins += B.answerCoins;
       this.correct++;
       this.combo++;
-      this.onEvent("correct");
+      this.onEvent("correct", points);
       this.next();
     } else if (this.shield) {
       this.shield = false;

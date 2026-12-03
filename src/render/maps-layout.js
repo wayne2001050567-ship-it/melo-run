@@ -5,9 +5,9 @@ export const ALLEY = {
   behind: 32,
   roadHalf: 3.5,
   sidewalk: 1.25,
-  studioWidth: 7.2,
-  studioSetback: 0.45,
-  studioAngle: (Math.PI*2)/9,
+  studioWidth: 7.2 * 1.25,
+  studioSetback: 0.4,
+  studioAngle: Math.PI / 6,
 };
 export function segmentZ(distance, index) {
   const span = ALLEY.segments * ALLEY.length;

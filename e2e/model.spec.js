@@ -50,6 +50,10 @@ test("奶蛙模型載入、奔跑、暫停、重開與離線", async ({ page, co
   await expect(page.locator("#score")).toHaveText("0");
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
+  // Wait for async GLB texture decoding before cutting the network. A load
+  // event alone does not mean the character has finished loading in WebKit.
+  await expect.poll(() => page.locator("canvas").evaluate(c => c.meloCharacter?.status), {timeout:20000}).toBe("ready");
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
   await page.reload();
   await expect

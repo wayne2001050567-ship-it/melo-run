@@ -8,7 +8,6 @@ import {
   brickTexture,
   glowTexture,
   signTexture,
-  studioSignTexture,
 } from "./night-textures.js";
 export function createNightAlley(def) {
   const root = new T.Group(),
@@ -29,12 +28,12 @@ export function createNightAlley(def) {
       map: concreteTexture(),
     }),
     curb: lambert(0x8b8273),
-    wall: lambert(0xffffff),
-    brick: new T.MeshLambertMaterial({ color: 0xc49e88, map: brickTexture() }),
+    wall: lambert(0xb6aaa0),
+    brick: new T.MeshLambertMaterial({ color: 0x876f62, map: brickTexture() }),
     trim: lambert(0x4a5458),
     pot: lambert(0x9e634d),
     leaf: lambert(0x66846b),
-    window: new T.MeshBasicMaterial({ color: 0xffcf86 }),
+    window: new T.MeshBasicMaterial({ color: 0xbd9d70 }),
     wire: lambert(0x171e25),
     bulb: new T.MeshBasicMaterial({ color: 0xffd796, toneMapped: false }),
     lane: new T.MeshBasicMaterial({ color: 0xc6b995 }),
@@ -81,7 +80,6 @@ export function createNightAlley(def) {
       [0, 0, 0],
       color,
     );
-  const studioSignMaterial=new T.MeshBasicMaterial({map:studioSignTexture(),toneMapped:false});
   const studios = [];
   for (let i = 0; i < ALLEY.segments; i++) {
     cube("road", materials.road, i, 0, -0.1, 0, 7, 0.18, 18);
@@ -92,10 +90,11 @@ export function createNightAlley(def) {
       const positions = studio ? [5] : [-4.6, 4.6];
       positions.forEach((z, j) => {
         const variant = (i * 5 + j + (side > 0 ? 2 : 0)) % 4,
-          h = 3.5 + variant * 0.9,
-          width = 6.9,
+          h = studio ? 2.8 : 3.5 + variant * 0.9,
+          width = studio ? 4.6 : 6.9,
           depth = 3.5 + (i % 2) * 0.5,
-          x = side * (5.05 + depth / 2);
+          setback = studio ? 1.3 : 0,
+          x = side * (5.05 + setback + depth / 2);
         const brick = variant === 1 || variant === 3;
         cube(
           brick ? "brick" : "wall",
@@ -121,9 +120,9 @@ export function createNightAlley(def) {
           width + 0.2,
         );
         // Warm window panes and thin iron grilles on the road-facing wall.
-        const face = side * 5.015;
-        for (let floor = 0; floor < (variant > 1 ? 2 : 1); floor++)
-          for (const off of [-1.8, 1.8]) {
+        const face = side * (5.015 + setback);
+        for (let floor = 0; floor < (!studio && variant > 1 ? 2 : 1); floor++)
+          for (const off of studio ? [-1.2, 1.2] : [-1.8, 1.8]) {
             cube(
               "window",
               materials.window,
@@ -163,14 +162,14 @@ export function createNightAlley(def) {
           "trim",
           materials.trim,
           i,
-          side * 4.7,
-          2.95,
+          side * (4.7 + setback),
+          studio ? 2.45 : 2.95,
           z,
           0.75,
           0.12,
           width - 0.25,
         );
-        if (variant === 2) {
+        if (!studio && variant === 2) {
           cube("trim", materials.trim, i, side * 4.55, 3.9, z, 1, 0.12, 4.7);
           for (const off of [-2.2, 0, 2.2])
             cube(
@@ -191,7 +190,7 @@ export function createNightAlley(def) {
           plane,
           signs[variant],
           i,
-          [side * 4.99, 2.6, z],
+          [side * (4.99 + setback), studio ? 2.3 : 2.6, z],
           [2.2, 0.65, 1],
           [0, (-side * Math.PI) / 2, 0],
         );
@@ -287,7 +286,7 @@ export function createNightAlley(def) {
         if (n.isMesh) meshes.push(n);
       });
       if (!meshes.length) throw Error("Studio contains no meshes");
-      const studioMaterials=meshes.map(mesh=>{const material=mesh.material.clone();material.emissive?.set(0xffd5a0);material.emissiveMap=material.map;material.emissiveIntensity=.22;return material;});
+      const studioMaterials=meshes.map(mesh=>{const material=mesh.material.clone();material.emissive?.set(0xffd5a0);material.emissiveMap=material.map;material.emissiveIntensity=.32;return material;});
       studios.forEach(({ segment, side, z }) => {
         const placement = studioPlacement(bounds, side, z);
         const world = new T.Matrix4().compose(
@@ -312,16 +311,11 @@ export function createNightAlley(def) {
             normalized.clone().multiply(mesh.matrixWorld),
           ),
         );
-        // A small projecting studio sign is readable from the approaching player's view.
-        const signX=side*(ALLEY.roadHalf+ALLEY.studioSetback+.65),signZ=z+4.2;
-        pool.add('studio-blade-sign',plane,studioSignMaterial,segment,[signX,3.5,signZ],[1.1,1.85,1]);
-        cube('trim',materials.trim,segment,signX+side*.3,4.46,signZ,.9,.06,.07);
         state.metrics.studioBounds.push({
           side,
           innerEdge: placement.innerEdge,
           minY: 0.1,
           height: placement.height,
-          signInnerEdge:Math.abs(signX)-.55,
           frontDirection: side === 1 ? "left-forward" : "right-forward",
           x: placement.x,
           z,

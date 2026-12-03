@@ -73,12 +73,12 @@ test("4 秒碰撞時間、100 分與5金幣、錯誤結束", () => {
   assert.equal(g.state, "over");
   assert(g.lastError.selected !== g.lastError.answer);
 });
-test("每五題速度加10%，最高3.5倍", () => {
+test("每五題基礎速度加0.1倍，沒有最高速度限制", () => {
   const g = game();
   for (let i = 0; i < 5; i++) answer(g);
   assert.equal(g.baseSpeed, 1.1);
   for (let i = 0; i < 200; i++) answer(g);
-  assert.equal(g.baseSpeed, 3.5);
+  assert(Math.abs(g.baseSpeed - 5.1) < 1e-10);
 });
 test("換道流暢、有邊界，移動途中碰撞不會任意吸附", () => {
   const g = game();
@@ -106,7 +106,7 @@ test("護盾上限1、抵銷一次，沙漏8秒，閃電10秒", () => {
   assert.equal(g.state, "running");
   assert.equal(g.shield, false);
   g.collect("slow");
-  assert.equal(g.speed, 0.6);
+  assert.equal(g.speed, 1); // Smooth ramp, no instantaneous jump.
   g.pause();
   g.update(0.2);
   assert.equal(g.slow, 8);
@@ -125,10 +125,10 @@ test("護盾上限1、抵銷一次，沙漏8秒，閃電10秒", () => {
   answer(g);
   assert.equal(g.score, 300);
 });
-test("道具先於答案門抵達，最快速度仍可跨兩道", () => {
+test("道具先於答案門抵達，5倍速度仍可跨兩道", () => {
   assert(
-    ((1 - B.pickupProgress) * B.reaction) / B.maxSpeed >
-      B.laneDuration * 2 + 0.25,
+    ((1 - B.pickupProgress) * B.reaction) / 5 >
+      B.laneDuration * 2 + 0.15,
   );
   const g = game("items");
   g.pickup = { kind: "coin", lane: 1 };

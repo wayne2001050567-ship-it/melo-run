@@ -5,8 +5,6 @@ import { KEYS, pretty } from "../theory/note-degree.js";
 import {
   CHARACTERS,
   MAPS,
-  ITEMS,
-  BALANCE,
   DEFAULT_MAP_ID,
 } from "../data/config.js";
 import { bindInput } from "../engine/input.js";
@@ -212,7 +210,7 @@ export class Game {
     this.panel.innerHTML = "";
     this.panel.className = "";
     this.hud.hidden = false;
-    this.hud.innerHTML = `<div class="hud-top"><div><small>分數</small><strong id="score">0</strong></div><button id="pause" aria-label="暫停">Ⅱ</button><div class="hud-coins">● <span id="coins">0</span></div></div><div class="hud-sub"><span id="best"></span><span id="combo"></span><span id="speed"></span></div><section class="question"><div id="key"></div><strong id="note"></strong><small>跑向對應級數</small><div class="timer"><i id="timer"></i></div></section><div class="sr-only" id="gate-options" aria-label="左、中、右答案門"></div><div id="effects"></div><div class="swipe-hint">← 左右滑動換道 →</div>`;
+    this.hud.innerHTML = `<div class="hud-top"><div class="score-box"><small>分數</small><strong id="score">0</strong><span id="score-gain" aria-hidden="true"></span></div><button id="pause" aria-label="暫停">Ⅱ</button><div class="hud-tools"><div class="hud-coins">● <span id="coins">0</span></div><div id="effects" aria-label="生效中的道具"></div></div></div><div class="hud-sub"><span id="best"></span><span id="combo"></span><span id="speed"></span></div><section class="question"><div id="key"></div><strong id="note"></strong><small>跑向對應級數</small><div class="timer"><i id="timer"></i></div></section><div class="sr-only" id="gate-options" aria-label="左、中、右答案門"></div><div class="swipe-hint">← 左右滑動換道 →</div>`;
     this.hud.querySelector("#pause").onclick = () => this.runner.pause();
     this.drawHud();
   }
@@ -223,37 +221,38 @@ export class Game {
       (this.hud.querySelector("#" + id).textContent = value);
     set("score", r.score.toLocaleString());
     set("coins", r.coins);
+    this.hud.querySelector("#score").style.fontSize = `${Math.min(innerWidth < 760 && innerHeight <= 740 ? 26 : 32, 130 / r.score.toLocaleString().length)}px`;
+    this.hud.querySelector(".swipe-hint").classList.toggle("hint-hidden", r.elapsed >= 5);
     set("best", `最高 ${Math.max(this.best(), r.score)}`);
     set("combo", `${r.combo} 連擊`);
-    set("speed", `${r.baseSpeed.toFixed(1)}× 速度`);
+    set("speed", `${r.speed.toFixed(1)}× 速度`);
     set("key", `${pretty(q.key)} 大調`);
     set("note", pretty(q.note));
     set("gate-options", q.options.join(","));
     this.hud.querySelector("#timer").style.transform =
       `scaleX(${Math.max(0, 1 - r.progress)})`;
     this.hud.querySelector("#effects").innerHTML = [
-      r.shield ? "◇ 護盾" : null,
-      r.slow > 0 ? `⌛ ${Math.ceil(r.slow)}s` : null,
-      r.double > 0 ? `ϟ 雙倍 ${Math.ceil(r.double)}s` : null,
-    ]
-      .filter(Boolean)
-      .map((t) => `<span>${t}</span>`)
-      .join("");
+      r.shield ? ["shield", "◇", "護盾 · 抵擋一次答錯"] : null,
+      r.slow > 0 ? ["slow", `⌛ ${Math.ceil(r.slow)}s`, "沙漏"] : null,
+      r.double > 0 ? ["double", `ϟ ${Math.ceil(r.double)}s`, "雙倍積分"] : null,
+    ].filter(Boolean).map(([id, text, label]) => `<span data-effect="${id}" aria-label="${label}" title="${label}">${text}</span>`).join("");
+  }
+  pulse(selector, className) {
+    const element = this.hud.querySelector(selector);
+    if (!element) return;
+    element.classList.remove(className);
+    void element.offsetWidth;
+    element.classList.add(className);
   }
   event(type, data) {
-    if (["correct", "pickup", "shield", "over"].includes(type)) {
-      this.audio.play(type);
-      if (type !== "over")
-        this.feedback(
-          type === "correct"
-            ? `+${BALANCE.points * (this.runner.double > 0 ? 2 : 1)} · 答對了！`
-            : type === "shield"
-              ? "◇ 護盾保護"
-              : data === "coin"
-                ? "+1 金幣"
-                : `${ITEMS[data]?.symbol || ""} ${ITEMS[data]?.label || ""}`,
-        );
+    if (["correct", "pickup", "shield", "over"].includes(type)) this.audio.play(type);
+    if (type === "correct") {
+      const gain = this.hud.querySelector("#score-gain");
+      if (gain) gain.textContent = `+${data}`;
+      this.pulse("#score-gain", "score-rise");
+      this.pulse("#coins", "coin-bounce");
     }
+    if (type === "pickup" && data === "coin") this.pulse("#coins", "coin-bounce");
     if (type === "pause") {
       this.screen = "pause";
       this.panel.className = "overlay";
@@ -275,7 +274,6 @@ export class Game {
       this.panel.innerHTML = "";
     }
     if (type === "over") {
-      this.feedback("再試一次，一起找到正確級數。", null, true);
       this.settle();
       this.results();
     }

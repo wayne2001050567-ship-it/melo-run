@@ -259,7 +259,7 @@ export class World {
       this.lastQuestion = game.question;
     }
     const active = game.state === "running";
-    if (active) this.distance += dt * game.speed * 12;
+    if (game.state !== "countdown") this.distance = game.distance || 0;
     this.map.update(this.distance, this.camera);
     this.character.root.position.x = game.state==='countdown'?0:(game.x ?? 1) * 2.3 - 2.3;
     this.character.animate(game.elapsed || 0, active, dt, game.speed || 1);
