@@ -50,3 +50,20 @@ export function createLobbyIdle(model, definition = {}) {
   }
   return new T.AnimationClip("LobbyIdle", 4, tracks);
 }
+
+// Sample a relaxed authored pose, then animate only a small breathing motion.
+// No walking/running cycle is played in the lobby when an Idle clip is absent.
+export function createPoseIdle(source) {
+  if (!source) throw Error('Missing source pose for lobby');
+  const times=[0,1,2,3,4];
+  const tracks=source.tracks.map(track=>{
+    const value=Array.from(track.createInterpolant().evaluate(0));
+    let values=times.flatMap(()=>value);
+    if (/spine2\.quaternion$/i.test(track.name)) {
+      const rest=new T.Quaternion().fromArray(value);
+      values=times.flatMap((_,i)=>rest.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),[0,.012,0,-.012,0][i])).toArray());
+    }
+    return new track.constructor(track.name,times,values,track.getInterpolation());
+  });
+  return new T.AnimationClip('LobbyIdle',4,tracks);
+}

@@ -5,7 +5,7 @@ for(const viewport of [{width:390,height:844},{width:1280,height:850}]){
   const errors=[],models=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().endsWith('.glb'))models.push(r.url());});
   await page.goto('/');await expect(page.locator('#start')).toBeEnabled({timeout:20000});
   expect(models.some(u=>/melo-studio|mengmeng/.test(u))).toBe(false);
-  expect(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor)).toBe('rgb(48, 36, 30)');
+  expect(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor)).toBe('rgb(48, 35, 27)');
   await page.screenshot({path:`reports/warm-home-${viewport.width}.png`});
   await page.locator('#start').click();
   for(const n of ['3','2','1'])await expect(page.locator('#countdown-value')).toHaveText(n,{timeout:20000});

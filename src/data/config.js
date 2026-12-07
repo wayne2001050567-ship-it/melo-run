@@ -54,8 +54,7 @@ CHARACTERS.mysteryStudent = {
   inPlaceAnimation: true,
   lobby: {
     rotationY: 0,
-    animation: "Walking",
-    animationSpeed: 0.45,
+    poseAnimation: "Walking",
     tagline: "跟著節奏，一起出發。",
   },
 };

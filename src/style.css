@@ -1,11 +1,11 @@
 :root {
-  --color-bg: #30241E;
-  --color-card: #50382C;
-  --color-text: #F2E3C8;
-  --color-accent: #D5A34D;
+  --color-bg: #30231B;
+  --color-card: #4D3528;
+  --color-text: #F3E3C6;
+  --color-accent: #D9A54D;
   --color-decor: #A45C40;
   --color-aux: #777D58;
-  --color-muted: #D2BDA3;
+  --color-muted: #B39B82;
   --color-error: #F07C70;
   color-scheme: dark;
   font-family:

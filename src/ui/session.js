@@ -10,6 +10,7 @@ import {
 import { bindInput } from "../engine/input.js";
 import { StartCountdown } from "./countdown.js";
 import { AudioFeedback } from "./audio.js";
+import { Lobby } from "./lobby.js";
 export class Game {
   constructor(root) {
     this.root = root;
@@ -37,9 +38,10 @@ export class Game {
     }
     this.runner.onEvent = (type, data) => this.event(type, data);
     bindInput(root.querySelector("#world"), this.runner);
+    this.lobby = new Lobby(this);
     this.home();
     this.world.character.ready.then(() => {
-      if (this.screen === "home") this.home();
+      this.lobby.refreshCharacter();
       if (this.world.character.status === "fallback")
         this.feedback(`${this.world.characterDefinition.name}載入失敗，暫用幾何角色`);
     });
@@ -56,7 +58,7 @@ export class Game {
         else if(changed)this.drawCountdown();
       }
       this.runner.update(dt);
-      this.world.update(this.runner, dt);
+      if (!document.hidden && (!this.lobby.isOpen || this.lobby.needsPreview)) this.world.update(this.runner, dt);
       this.hudTime = (this.hudTime || 0) + dt;
       if (this.screen === "play" && this.hudTime > 0.05) {
         this.drawHud();
@@ -80,110 +82,10 @@ export class Game {
     this.store.save();
     this.audio.enabled = this.settings.sound;
   }
-  home() {
-    this.pendingStart=null;this.countdown=null;this.startSuspended=false;
-    const entering = this.screen !== "home";
-    this.screen = "home";
-    this.root.dataset.screen = "home";
-    this.runner.state = "idle";
-    this.hud.hidden = true;
-    this.panel.className = "home-panel";
-    const selectedCharacter = this.world.characterDefinition;
-    const availableCharacters = Object.values(CHARACTERS).filter(
-      (def) =>
-        def.availableByDefault ||
-        this.store.data.unlockedCharacters.includes(def.id) ||
-        def.id === selectedCharacter.id,
-    );
-    this.panel.innerHTML = `<header class="wordmark"><span class="eyebrow">MELO MUSIC STUDIO · 迷錄音樂工作室</span><h1>Melo<span>Run<span class="note">♪</span></span></h1><p>迷錄樂理跑酷</p></header><section class="character-showcase" aria-label="目前選用角色"><div id="character-stage" class="character-stage" role="img" aria-label="${selectedCharacter.name}的正面3D角色展示"></div><div class="character-caption"><div><small>目前角色</small><h2 id="character-name">${selectedCharacter.name}</h2></div><p>${selectedCharacter.lobby?.tagline || "準備好，一起出發。"}</p></div><div class="character-choices" ${availableCharacters.length < 2 ? "hidden" : ""} aria-label="選擇角色">${availableCharacters.map((def) => `<button data-character="${def.id}" aria-pressed="${def.id === selectedCharacter.id}">${def.name}</button>`).join("")}</div></section><section class="card home-card"><div class="topline"><span>選擇你的挑戰</span><span class="tag">LET’S RUN</span></div><div class="stats"><div><small>累積金幣</small><strong><i>●</i> ${this.store.data.coins.toLocaleString()}</strong></div><div><small>最高紀錄 · 目前挑戰</small><strong>${this.best().toLocaleString()}</strong></div></div><div class="field-title">調性挑戰</div><div class="segmented" id="key-mode">${[
-      ["single", "單一調性"],
-      ["mixed", "自訂混合"],
-      ["all", "十二大調"],
-    ]
-      .map(
-        ([v, t]) =>
-          `<button data-value="${v}" aria-pressed="${this.settings.keyMode === v}" class="${this.settings.keyMode === v ? "active" : ""}">${t}</button>`,
-      )
-      .join(
-        "",
-      )}</div><div class="keys" ${this.settings.keyMode === "all" ? "hidden" : ""}>${KEYS.map((k) => `<button data-key="${k}" aria-pressed="${this.settings.keys.includes(k)}" class="${this.settings.keys.includes(k) ? "selected" : ""}">${pretty(k)}</button>`).join("")}</div><div class="field-title">遊戲模式</div><div class="mode-options">${[
-      ["items", "◇", "輕盈冒險", "隨機道具"],
-      ["classic", "♫", "純粹練習", "無道具"],
-    ]
-      .map(
-        ([v, icon, t, s]) =>
-          `<button data-mode="${v}" class="mode ${this.settings.mode === v ? "selected" : ""}" aria-pressed="${this.settings.mode === v}"><span>${icon}</span><b>${t}</b><small>${s}</small></button>`,
-      )
-      .join(
-        "",
-      )}</div><button class="primary" id="start">開始奔跑 <span>↗</span></button><div class="footer-row"><span>左右滑動換道 · 跑向正確級數</span><button id="sound" aria-label="切換音效">音效 ${this.settings.sound ? "開啟" : "關閉"}</button></div>${this.store.error ? '<p class="save-warning">無法保存本機紀錄，請檢查瀏覽器儲存空間。</p>' : ""}</section><footer class="home-footer">NOTE TO DEGREE <span>01 — 音名轉級數</span></footer>`;
-    if (entering) this.panel.scrollTop = 0;
-    this.world.setLobbyViewport(this.panel.querySelector("#character-stage"));
-    this.panel.querySelectorAll("[data-character]").forEach(
-      (button) =>
-        (button.onclick = () => {
-          const definition = CHARACTERS[button.dataset.character];
-          if (
-            !definition ||
-            definition.id === this.world.characterDefinition.id
-          )
-            return;
-          this.store.data.character = definition.id;
-          this.store.save();
-          const ready = this.world.selectCharacter(definition),
-            current = this.world.character;
-          this.home();
-          ready.then(() => {
-            if (this.world.character === current && this.screen === "home") {
-              this.home();
-              if (current.status === "fallback") this.feedback(`${definition.name}載入失敗，暫用幾何角色`);
-            }
-          });
-        }),
-    );
-    const startButton = this.panel.querySelector("#start");
-    startButton.disabled = this.world.character.status === "loading";
-    if (startButton.disabled) startButton.textContent = `${selectedCharacter.name}載入中…`;
-    startButton.onclick = () => this.start();
-    this.panel.querySelector("#sound").onclick = () => {
-      this.settings.sound = !this.settings.sound;
-      this.persist();
-      this.home();
-    };
-    this.panel.querySelectorAll("[data-key]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          const k = b.dataset.key;
-          if (this.settings.keyMode === "single") this.settings.keys = [k];
-          else if (this.settings.keys.includes(k)) {
-            if (this.settings.keys.length > 1)
-              this.settings.keys = this.settings.keys.filter((x) => x !== k);
-          } else this.settings.keys.push(k);
-          this.persist();
-          this.home();
-        }),
-    );
-    this.panel.querySelectorAll("[data-value]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          this.settings.keyMode = b.dataset.value;
-          if (b.dataset.value === "single")
-            this.settings.keys = [this.settings.keys[0]];
-          this.persist();
-          this.home();
-        }),
-    );
-    this.panel.querySelectorAll("[data-mode]").forEach(
-      (b) =>
-        (b.onclick = () => {
-          this.settings.mode = b.dataset.mode;
-          this.persist();
-          this.home();
-        }),
-    );
-  }
+  home() { this.lobby.show('home'); }
   async start() {
-    if(this.pendingStart)return;
+    if(this.pendingStart||this.world.character.status==='loading'||this.lobby.switching)return;
+    this.root.classList.remove("lobby-open");
     const token={};this.pendingStart=token;this.startSuspended=false;
     this.audio.enabled=this.settings.sound;this.audio.unlock();
     this.screen='countdown';this.root.dataset.screen='countdown';this.runner.state='countdown';this.hud.hidden=true;

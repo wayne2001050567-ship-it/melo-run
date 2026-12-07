@@ -272,3 +272,27 @@ Metal手機模擬另套用9 Mbps／80 ms網路條件，整頁至模型就緒約9
 相關檔案：`src/data/config.js`、`src/ui/session.js`、`src/render/gltf-character.js`、`src/style.css`、`scripts/prepare-student.js`、`tests/model.test.js`、`e2e/characters.spec.js`。正式建置會將新角色納入PWA快取。
 
 新角色驗證：33項單元測試、16項Chromium完整案例與5項WebKit角色／動畫／離線案例通過；含舊存檔金幣保留、快速連續選角、重新載入記住選擇及手機／桌面版面。最終資源清理調整已於WebKit重驗，快取版本為 `melo-run-6b8d5b29537a8e5f`。此角色更新透過既有 GitHub Pages 工作流程發布，部署狀態以 GitHub Actions 為準。
+
+## 手機遊戲大廳改版（2026-12-07）
+
+首頁以大型角色舞台為主，保留品牌、累積金幣與設定，將調性及模式移到「樂理挑戰」。首頁摘要可直接進入設定，開始按鈕沿用目前角色與設定進入原本的321倒數流程。底部提供首頁、排行榜、角色收藏、樂理挑戰四個入口；排行榜僅顯示本機個人紀錄與線上功能開發中提示，收藏僅含兩個既有角色，沒有購買功能。
+
+使用深咖啡 `#30231B`、胡桃木 `#4D3528`、復古金 `#D9A54D`、奶油白 `#F3E3C6`、暖灰棕 `#B39B82`。舞台使用既有木質底座、CSS燈泡與柔和光暈，沒有新增模型或背景圖片。採用100dvh、Safe Area padding與visualViewport resize；正常直式手機可直接開始，較小螢幕保留捲動，不裁切內容。
+
+角色鏡頭根據待機姿勢的Bounding Box與舞台範圍，分別檢查寬、高、深度後取景；模型邊界保留約12%的NDC安全餘量。邊界只在載入時取樣計算，鏡頭只在角色／展示區尺寸改變時重新擬合。遊戲角色height與runScale不變。優先使用Idle；無Idle的神秘女國中生採用Walking首幀的自然靜止姿勢加脊椎呼吸，不在大廳播放走路或跑步循環。
+
+首頁支援左右滑動、鍵盤方向鍵、44px箭頭與指示點，切換約120ms淡出及120ms淡入，遵從減少動態效果偏好。Three.js按需載入與解碼選用角色，快取上限兩個角色，只有目前角色加入Scene及更新動畫；非預覽頁清除畫布並暫停3D，頁面隱藏時也停止渲染。PWA維持既有完整離線預快取，因此Service Worker仍會在安裝時快取模型，確保未曾選用的角色也可離線使用。
+
+`src/ui/lobby.js` 的 `LOBBY_CHALLENGES` 只註冊已完成的調性級數；未來題庫需先接上題目引擎及設定頁，再加入註冊表。本次沒有把尚未實作題庫顯示成可遊玩項目。沿用 `melo-run.player.v1`，不新增或重置存檔格式，核心遊戲、題庫及地圖模組不變。
+
+主要修改檔案：
+- `src/ui/lobby.js`、`src/ui/lobby.css`：大廳導覽、首頁、挑戰、收藏、個人紀錄與設定。
+- `src/ui/session.js`、`src/main.js`：接入大廳與渲染生命週期，保留原本遊玩流程。
+- `src/render/lobby-camera.js`、`src/render/lobby-animation.js`、`src/render/gltf-character.js`、`src/render/scene.js`：自動取景、靜止呼吸與有界角色快取。
+- `src/data/config.js`、`src/style.css`、`src/ui/theme.js`、`index.html`、`public/manifest.webmanifest`：展示設定、色彩及PWA外觀。
+- `tests/lobby-camera.test.js`、`e2e/lobby-hub.spec.js` 與既有UI測試：取景、Safe Area、導覽、資料保存及遊戲回歸。
+- `scripts/benchmark-character.js`、`scripts/benchmark-night-alley.js`：適配新的挑戰設定入口。
+
+本次驗證：37項單元測試、21項Chromium完整案例與最終5項大廳補測、21項WebKit完整案例全部通過。驗證320×568、390×844、393×852、1280×850，以及47px頂部／34px底部模擬Safe Area。涵蓋完整取景、實際畫布淡入淡出、滑動選角、導航、設定／金幣／紀錄保存、個人紀錄、單次模型載入、非預覽頁暫停3D、遊戲判定與PWA離線；新版大廳無Console Error。快取版本 `melo-run-197d153fcd4e4da2`。完整本機紀錄：`reports/lobby-hub-validation.json`。
+
+本次不包含線上排行榜後端、額外題庫或購買系統；實體iPhone Safari／PWA手感尚未驗證，既有Three.js大型分塊警告仍存在。尚未部署本次大廳改版。

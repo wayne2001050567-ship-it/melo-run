@@ -50,7 +50,9 @@ try {
       { timeout: 60000 },
     );
     const readyMs = Date.now() - start;
+    await page.locator('[data-page="theory"]').last().click();
     await page.locator('[data-mode="classic"]').click();
+    await page.locator('[data-page="home"]').first().click();
     await page.locator("#start").click();
     await page.evaluate(() => {
       let lane = 1;

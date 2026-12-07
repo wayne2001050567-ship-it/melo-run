@@ -1,6 +1,6 @@
 import * as T from "three";
 import { loadAsset } from "./assets.js";
-import { createLobbyIdle } from "./lobby-animation.js";
+import { createLobbyIdle, createPoseIdle } from "./lobby-animation.js";
 
 // The engine owns lane motion. This adapter owns model placement and animation only.
 export function createGLTFCharacter(def, fallback) {
@@ -35,7 +35,7 @@ export function createGLTFCharacter(def, fallback) {
     setPresentation(mode) {
       if (mode === presentation) return;
       presentation = mode;
-      state.activeAnimation = mode === "lobby" ? def.lobby?.animation || "LobbyIdle" : def.animation;
+      state.activeAnimation = mode === "lobby" ? state.lobbyAnimation || "LobbyIdle" : def.animation;
       applyPresentation();
     },
     dispose() {
@@ -89,14 +89,29 @@ export function createGLTFCharacter(def, fallback) {
       visual.add(model);
       visual.scale.setScalar(scale);
       visual.rotation.y = def.rotationY || 0;
-      const idleClip = def.lobby?.animation
-        ? inPlace(T.AnimationClip.findByName(asset.animations, def.lobby.animation), def.inPlaceAnimation)
-        : createLobbyIdle(model, def.lobby?.idle);
+      const authoredIdle = def.lobby?.animation
+        ? T.AnimationClip.findByName(asset.animations, def.lobby.animation)
+        : asset.animations.find(a => /idle/i.test(a.name));
+      const idleClip = authoredIdle
+        ? inPlace(authoredIdle, true)
+        : def.lobby?.poseAnimation
+          ? createPoseIdle(T.AnimationClip.findByName(asset.animations, def.lobby.poseAnimation))
+          : createLobbyIdle(model, def.lobby?.idle);
+      state.lobbyAnimation = idleClip?.name;
       if (!idleClip) throw Error(`Missing lobby animation: ${def.lobby.animation}`);
       mixer = new T.AnimationMixer(model);
       idleAction = mixer.clipAction(idleClip);
       idleAction.setEffectiveTimeScale(def.lobby?.animationSpeed || 1);
       action = mixer.clipAction(clip);
+      // Cache an envelope of the lobby pose once, not an expensive per-frame scan.
+      mixer.stopAllAction();idleAction.reset().play();
+      visual.rotation.y = def.lobby?.rotationY ?? 0;
+      const envelope = new T.Box3();
+      for (const time of [0,1,2,3]) {
+        idleAction.time=time;mixer.update(0);visual.updateMatrixWorld(true);
+        envelope.union(new T.Box3().setFromObject(visual,true));
+      }
+      state.lobbyBounds=envelope;
       applyPresentation();
       const skinned = [];
       model.traverse((node) => {
@@ -114,6 +129,7 @@ export function createGLTFCharacter(def, fallback) {
         else n.material?.dispose();
       });
       state.status = "ready";
+      state.activeAnimation = presentation === "lobby" ? idleClip.name : clip.name;
       root.userData.character = def.name;
       root.userData.characterStatus = "ready";
       state.metrics = {

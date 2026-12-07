@@ -3,6 +3,7 @@ import { createCharacter } from "./character.js";
 import { createMap } from "./map.js";
 import { themePalette } from "../ui/theme.js";
 import { woodDisplayTexture } from "./lobby-wood.js";
+import { fitLobbyCamera } from "./lobby-camera.js";
 import { RenderQuality } from "./render-quality.js";
 import { BALANCE, ITEMS } from "../data/config.js";
 export class World {
@@ -32,6 +33,8 @@ export class World {
     this.sun = sun;
     this.characterDefinition = character;
     this.character = createCharacter(character);
+    this.characterCache = new Map([[character.id, this.character]]);
+    this.lobbyFrames = 0;
     this.presentation = "run";
     this.lobbyEnvironment = {
       sky: 0x30241e,
@@ -62,6 +65,9 @@ export class World {
         activeAnimation: this.character.activeAnimation,
         rotationY: this.character.root.userData.visualRotation,
         renderScale: this.character.root.scale.x,
+        lobbyFrame: this.lobbyFrame || null,
+        lobbyFrames: this.lobbyFrames,
+        cachedCharacters: this.characterCache.size,
       }),
     });
     this.scene.add(this.character.root);
@@ -119,6 +125,7 @@ export class World {
       this.renderer.setSize(innerWidth, innerHeight);
     };
     window.addEventListener("resize", this.resize);
+    window.visualViewport?.addEventListener("resize", this.resize);
     this.resize();
   }
   prepareRun(){
@@ -128,13 +135,32 @@ export class World {
   }
   setLobbyViewport(element) {
     this.lobbyElement = element;
+    this.lobbyFitKey = null;
+    if (!element) {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0,0,innerWidth,innerHeight);
+      this.renderer.setClearColor(this.theme.background);
+      this.renderer.clear();
+    }
   }
   selectCharacter(def) {
     if (this.characterDefinition.id === def.id) return this.character.ready;
     this.scene.remove(this.character.root);
-    this.character.dispose?.();
     this.characterDefinition = def;
-    this.character = createCharacter(def);
+    this.character = this.characterCache.get(def.id);
+    if (this.character?.status === "fallback") {
+      this.character.dispose?.();this.characterCache.delete(def.id);this.character = null;
+    }
+    if (!this.character) {
+      this.character = createCharacter(def);
+      this.characterCache.set(def.id, this.character);
+    }
+    // Keep a bounded two-character cache; only one root enters the scene.
+    if (this.characterCache.size > 2) {
+      const oldest = [...this.characterCache.keys()].find(id=>id!==def.id);
+      this.characterCache.get(oldest).dispose?.();this.characterCache.delete(oldest);
+    }
+    this.lobbyFitKey = null;
     this.scene.add(this.character.root);
     return this.character.ready;
   }
@@ -160,8 +186,15 @@ export class World {
       rect.top > innerHeight
     )
       return;
-    this.lobbyCamera.aspect = rect.width / rect.height;
-    this.lobbyCamera.updateProjectionMatrix();
+    const fitKey = `${this.character.root.uuid}:${this.character.status}:${rect.width}:${rect.height}`;
+    if (this.lobbyFitKey !== fitKey) {
+      const bounds = (this.character.lobbyBounds || new T.Box3().setFromObject(this.character.root,true)).clone();
+      bounds.expandByPoint(new T.Vector3(-.92,-.1,-.92));
+      bounds.expandByPoint(new T.Vector3(.92,0,.92));
+      this.lobbyFrame = fitLobbyCamera(this.lobbyCamera,bounds,rect.width/rect.height);
+      this.lobbyFitKey = fitKey;
+    }
+    this.lobbyFrames++;
     this.renderer.setViewport(
       rect.left,
       innerHeight - rect.bottom,

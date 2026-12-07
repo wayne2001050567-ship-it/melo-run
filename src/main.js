@@ -1,4 +1,5 @@
 import "./style.css";
+import "./ui/lobby.css";
 import { Game } from "./ui/session.js";
 new Game(document.querySelector("#app"));
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

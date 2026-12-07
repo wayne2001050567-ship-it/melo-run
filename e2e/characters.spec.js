@@ -7,12 +7,12 @@ test('兩個角色免費可選，舊存檔保留、選角保存、奔跑與返�
  await page.evaluate(()=>localStorage.setItem('melo-run.player.v1',JSON.stringify({version:1,coins:1234,records:{'items:C':700},unlockedCharacters:['melo'],character:'melo'})));
  await page.reload();
  await expect(page.locator(frog)).toBeVisible();await expect(page.locator(student)).toBeVisible();
- await expect(page.locator('.stats')).toContainText('1,234');
+ await expect(page.locator('#lobby-coins')).toContainText('1,234');
  await page.locator(student).click();
  await expect(page.locator('#character-name')).toHaveText('神秘女國中生');
  await expect(page.locator(student)).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#start')).toBeEnabled({timeout:25000});
- await expect.poll(()=>page.locator('canvas').evaluate(c=>c.meloCharacter.activeAnimation)).toBe('Walking');
+ await expect.poll(()=>page.locator('canvas').evaluate(c=>c.meloCharacter.activeAnimation)).toBe('LobbyIdle');
  await page.screenshot({path:'reports/student-lobby-mobile.png'});
  await page.setViewportSize({width:1280,height:850});await page.screenshot({path:'reports/student-lobby-desktop.png'});
  await page.setViewportSize({width:390,height:844});

@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
 async function start(page) {
   await page.goto("/");
+  await page.locator('[data-page="theory"]').last().click();
   await page.locator('[data-mode="classic"]').click();
+  await page.locator('[data-page="home"]').first().click();
   await page.locator("#start").click();
   await expect(page.locator("#note")).toBeVisible();
 }
@@ -38,15 +40,21 @@ test("手機首頁、調性模式、音效設定與重載", async ({ page }) => 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.locator('[data-page="theory"]').last().click();
   await page.locator('[data-value="mixed"]').click();
   await page.locator('[data-key="G"]').click();
   await expect(page.locator('[data-key="G"]')).toHaveAttribute(
     "aria-pressed",
     "true",
   );
+  await page.locator('[data-page="home"]').first().click();
+  await page.locator('[data-page="settings"]').click();
   await page.locator("#sound").click();
   await page.reload();
+  await page.locator('[data-page="settings"]').click();
   await expect(page.locator("#sound")).toContainText("關閉");
+  await page.locator('[data-page="home"]').first().click();
+  await page.locator('[data-page="theory"]').last().click();
   await expect(page.locator('[data-key="G"]')).toHaveAttribute(
     "aria-pressed",
     "true",
