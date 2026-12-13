@@ -172,3 +172,47 @@ test("調性通關明暗、狀態文字與舊紀錄重載", async ({ page }) => 
   await page.locator('[data-page="theory"]').last().click();
   await expect(cleared).toHaveClass(/key-cleared/);
 });
+
+
+test("選調即顯示七級音名，含升降記號與窄螢幕", async ({ page }) => {
+  await page.setViewportSize({width:320,height:568});
+  await page.goto('/');
+  await page.locator('[data-page="theory"]').last().click();
+  const scales = {
+    C:['C','D','E','F','G','A','B'],
+    D:['D','E','F♯','G','A','B','C♯'],
+    Db:['D♭','E♭','F','G♭','A♭','B♭','C'],
+    'F#':['F♯','G♯','A♯','B','C♯','D♯','E♯'],
+  };
+  await expect(page.locator('.scale-preview thead th')).toHaveText(['大調','1 級','2 級','3 級','4 級','5 級','6 級','7 級']);
+  for(const [key,notes] of Object.entries(scales)) {
+    await page.locator(`[data-key="${key}"]`).click();
+    await expect(page.locator('.scale-preview tbody tr')).toHaveCount(1);
+    await expect(page.locator(`[data-scale="${key}"] td`)).toHaveText(notes);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('.scale-preview').evaluate(el=>el.scrollIntoView({block:'center'}));
+  const preview=await page.locator('.scale-preview').boundingBox();
+  const nav=await page.locator('.lobby-nav').boundingBox();
+  expect(preview.y+preview.height).toBeLessThan(nav.y);
+  await page.locator('.scale-preview').screenshot({path:'reports/scale-preview-mobile.png'});
+  await page.reload();
+  await page.locator('[data-page="theory"]').last().click();
+  await expect(page.locator('[data-scale="F#"] td')).toHaveText(scales['F#']);
+});
+
+test("混合與十二大調列出本次挑戰的音階", async ({page}) => {
+  await page.goto('/');
+  await page.locator('[data-page="theory"]').last().click();
+  await page.locator('[data-value="mixed"]').click();
+  await page.locator('[data-key="G"]').click();
+  await expect(page.locator('.scale-preview tbody th')).toHaveText(['C','G']);
+  await expect(page.locator('[data-scale="G"] td')).toHaveText(['G','A','B','C','D','E','F♯']);
+  await page.locator('[data-key="C"]').click();
+  await expect(page.locator('.scale-preview tbody th')).toHaveText(['G']);
+  await page.locator('[data-value="all"]').click();
+  await expect(page.locator('.scale-preview tbody tr')).toHaveCount(12);
+  await expect(page.locator('.scale-preview tbody td')).toHaveCount(84);
+  await page.locator('[data-value="single"]').click();
+  await expect(page.locator('.scale-preview tbody th')).toHaveText(['G']);
+});
