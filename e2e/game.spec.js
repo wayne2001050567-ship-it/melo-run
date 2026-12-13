@@ -150,3 +150,25 @@ test("PWA 安裝資訊、service worker 與離線重新載入", async ({
   await expect(page.locator("#note")).toBeVisible();
   await context.setOffline(false);
 });
+
+
+test("調性通關明暗、狀態文字與舊紀錄重載", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('melo-run.player.v1')) return;
+    localStorage.setItem('melo-run.player.v1', JSON.stringify({version: 1, records: {'classic:C': 10000}}));
+  });
+  await page.goto('/');
+  await page.locator('[data-page="theory"]').last().click();
+  const cleared = page.locator('[data-key="C"]');
+  const pending = page.locator('[data-key="D"]');
+  await expect(cleared).toHaveClass(/key-cleared/);
+  await expect(cleared).toHaveAttribute('aria-label', /已通關/);
+  await expect(cleared).toHaveCSS('opacity', '1');
+  await expect(pending).toHaveClass(/key-uncleared/);
+  await expect(pending).toHaveCSS('opacity', '0.5');
+  await pending.click();
+  await expect(pending).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.locator('[data-page="theory"]').last().click();
+  await expect(cleared).toHaveClass(/key-cleared/);
+});

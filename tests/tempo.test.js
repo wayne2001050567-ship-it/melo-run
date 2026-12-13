@@ -29,16 +29,16 @@ for(const speed of [1,2,3,5]){
   advance(g,3);assert(Math.abs(g.speed-g.baseSpeed)<.02);
  });
 }
-test('生成權重為5%/47.5%/47.5%，60秒生成冷卻不受暫停與沙漏影響',()=>{
+test('生成權重為5%/95%，60秒生成冷卻不受暫停與沙漏影響',()=>{
  const g=make(1,'items');
  // Use midpoint quantiles for the item roll; generator uses a separate RNG.
  g.generator={generate:()=>({key:'C',note:'C',answer:1,options:[1,2,3]})};
- const counts={slow:0,shield:0,double:0};
+ const counts={slow:0,double:0};
  for(let i=0;i<10000;i++){
   let call=0;g.rng=()=>++call===2?(i+.5)/10000:0;
   g.elapsed=i*60;g.next();counts[g.pickup.kind]++;
  }
- assert.deepEqual(counts,{slow:500,shield:4750,double:4750});
+ assert.deepEqual(counts,{slow:500,double:9500});
  g.rng=()=>0;g.elapsed=600001;g.next();assert.equal(g.pickup.kind,'slow');
  g.elapsed+=59.99;g.next();assert.notEqual(g.pickup.kind,'slow');
  g.pause();g.update(.25);assert.equal(g.elapsed,600060.99);g.resume();

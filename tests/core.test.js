@@ -77,7 +77,7 @@ test("每五題基礎速度加0.1倍，沒有最高速度限制", () => {
   const g = game();
   for (let i = 0; i < 5; i++) answer(g);
   assert.equal(g.baseSpeed, 1.1);
-  for (let i = 0; i < 200; i++) answer(g);
+  g.correct += 200;
   assert(Math.abs(g.baseSpeed - 5.1) < 1e-10);
 });
 test("換道流暢、有邊界，移動途中碰撞不會任意吸附", () => {
@@ -98,13 +98,8 @@ test("換道流暢、有邊界，移動途中碰撞不會任意吸附", () => {
   g.answer();
   assert.equal(g.lastError.selected, null);
 });
-test("護盾上限1、抵銷一次，沙漏8秒，閃電10秒", () => {
+test("沙漏8秒，閃電10秒", () => {
   const g = game("items");
-  g.collect("shield");
-  g.collect("shield");
-  answer(g, false);
-  assert.equal(g.state, "running");
-  assert.equal(g.shield, false);
   g.collect("slow");
   assert.equal(g.speed, 1); // Smooth ramp, no instantaneous jump.
   g.pause();
@@ -183,4 +178,50 @@ test("損壞存檔與容量不足不造成遊戲崩潰", () => {
   assert.equal(s.data.coins, 0);
   s.settle({ id: "bad", score: 0, coins: 1, mode: "classic", keys: ["C"] });
   assert(s.error);
+});
+
+test("一萬分立即通關，停止更新且不重複結算答案", () => {
+  const g = game();
+  for (let i = 0; i < 99; i++) answer(g);
+  assert.equal(g.state, "running");
+  g.progress = .999;
+  g.x = g.lane = g.question.options.indexOf(g.question.answer);
+  g.update(.25);
+  assert.equal(g.state, "cleared");
+  assert.equal(g.score, 10000);
+  const elapsed = g.elapsed;
+  g.update(.25); g.answer();
+  assert.equal(g.elapsed, elapsed);
+  assert.equal(g.score, 10000);
+});
+test("兩種模式各速度錯答均立即結束，包括舊護盾狀態", () => {
+  for (const mode of ["classic", "items"]) for (const speed of [1, 3, 10]) {
+    const g = game(mode);
+    g.shield = true;
+    g.currentBaseSpeed = speed;
+    g.pickup = null;
+    g.progress = .999;
+    g.x = g.lane = g.question.options.findIndex(n => n !== g.question.answer);
+    g.update(.25);
+    assert.equal(g.state, "over");
+    assert.equal(g.score, 0);
+    const elapsed = g.elapsed;
+    g.update(.25); g.answer();
+    assert.equal(g.elapsed, elapsed);
+    assert.equal(g.state, "over");
+  }
+});
+test("通關讀取舊紀錄、分開記錄混合調性並可重載", () => {
+  let saved;
+  const storage = {getItem: () => saved, setItem: (_, value) => {saved = value;}};
+  let s = new PlayerStore(storage);
+  s.data.records["items:C"] = 10000;
+  assert(s.isKeyCleared("C"));
+  s.settle({id: "mixed", mode: "classic", keys: ["D", "G"], score: 10000, coins: 0, keyScores: {D: 6000, G: 4000}});
+  s = new PlayerStore(storage);
+  assert(s.isKeyCleared("C"));
+  assert(!s.isKeyCleared("D"));
+  assert(!s.isKeyCleared("G"));
+  s.settle({id: "single", mode: "classic", keys: ["D"], score: 10000, coins: 0});
+  assert(new PlayerStore(storage).isKeyCleared("D"));
 });

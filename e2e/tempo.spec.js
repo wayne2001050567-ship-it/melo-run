@@ -28,7 +28,7 @@ for(const width of [320,390,1280]){
    }
    g.start({mode:'items'});g.correct=200;g.currentBaseSpeed=5;g.pickup=null;
    g.lane=g.x=g.question.options.indexOf(g.question.answer);
-   g.collect('shield');g.collect('slow');g.lastSlowSpawn=g.elapsed;g.collect('double');
+   g.collect('slow');g.lastSlowSpawn=g.elapsed;g.collect('double');
    app.event('correct',200);g.state='paused';app.drawHud();
    return results;
   });
@@ -37,7 +37,7 @@ for(const width of [320,390,1280]){
   await expect(page.locator('#score-gain')).toHaveText('+200');
   await expect(page.locator('#coins')).toHaveClass(/coin-bounce/);
   await expect(page.locator('#toast')).not.toHaveClass(/show/);
-  for(const id of ['shield','slow','double'])await expect(page.locator(`[data-effect="${id}"]`)).toHaveCount(1);
+  for(const id of ['slow','double'])await expect(page.locator(`[data-effect="${id}"]`)).toHaveCount(1);
   const rects=await page.evaluate(()=>{
    const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
    const world=window.testGame.world,g=window.testGame.runner;
@@ -56,7 +56,7 @@ for(const width of [320,390,1280]){
   await expect(page.locator('#score-gain')).toHaveCSS('opacity','0');
   await page.screenshot({path:`reports/tempo-hud-${browserName}-${width}.png`});
   const slow=await page.evaluate(()=>{
-   const a=window.testGame,g=a.runner;g.resume();
+   const a=window.testGame,g=a.runner;g.score=0;g.resume();
    for(let i=0;i<1440;i++){g.lane=g.x=g.question.options.indexOf(g.question.answer);g.update(1/120);}
    const recovered={base:g.baseSpeed,speed:g.speed,slow:g.slow};g.pause();a.drawHud();return recovered;
   });
@@ -65,3 +65,34 @@ for(const width of [320,390,1280]){
   expect(errors).toEqual([]);
  });
 }
+
+
+test('一萬分通關結算與道具模式錯答結束', async ({page}) => {
+ await page.route('**/assets/index-*.js', r => r.fulfill({contentType:'text/javascript',body:harness}));
+ await page.goto('/');
+ await expect(page.locator('#start')).toBeEnabled({timeout:20000});
+ await page.locator('#start').click();
+ await expect(page.locator('#note')).toBeVisible({timeout:20000});
+ await page.evaluate(() => {
+  const g=window.testGame.runner;
+  g.score=9900;g.keyScores={C:9900};
+  g.x=g.lane=g.question.options.indexOf(g.question.answer);
+  g.progress=.999;g.update(.1);
+ });
+ await expect(page.locator('.result-card h2')).toHaveText('挑戰通關！');
+ await expect(page.locator('.result-score strong')).toHaveText('10,000');
+ await page.locator('#home').click();
+ await page.locator('[data-page="theory"]').last().click();
+ await expect(page.locator('[data-key="C"]')).toHaveClass(/key-cleared/);
+ await page.locator('[data-page="home"]').first().click();
+ await page.locator('#start').click();
+ await expect(page.locator('#note')).toBeVisible({timeout:20000});
+ await page.evaluate(() => {
+  const g=window.testGame.runner;
+  g.x=g.lane=g.question.options.findIndex(n=>n!==g.question.answer);
+  g.pickup=null;g.progress=.999;g.update(.1);
+ });
+ await expect(page.locator('#again')).toBeVisible();
+ await expect(page.locator('.review')).toContainText('你的答案');
+ expect(await page.evaluate(()=>window.testGame.runner.state)).toBe('over');
+});

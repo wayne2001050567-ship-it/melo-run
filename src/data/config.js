@@ -1,4 +1,5 @@
 export const BALANCE = Object.freeze({
+  clearScore: 10000,
   reaction: 4,
   points: 100,
   answerCoins: 5,
@@ -8,7 +9,6 @@ export const BALANCE = Object.freeze({
   slowSmoothing: 0.35,
   slowWeight: 0.05,
   slowCooldown: 60,
-  shieldMax: 1,
   slowDuration: 8,
   slowFactor: 0.6,
   doubleDuration: 10,
@@ -98,7 +98,6 @@ MAPS.meloNightAlley = {
   fallback: MAPS.studioStreet,
 };
 export const ITEMS = {
-  shield: { id: "shield", label: "護盾", symbol: "◇", color: "#8dafce" },
   slow: { id: "slow", label: "沙漏", symbol: "⌛", color: "#e6c86f" },
   double: { id: "double", label: "雙倍", symbol: "ϟ", color: "#e6b66f" },
 };

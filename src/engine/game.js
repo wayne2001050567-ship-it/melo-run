@@ -30,7 +30,6 @@ export class Game {
       currentBaseSpeed: 1,
       speedMultiplier: 1,
       lastSlowSpawn: -Infinity,
-      shield: false,
       slow: 0,
       double: 0,
       lastError: null,
@@ -57,10 +56,7 @@ export class Game {
     if (this.mode === "items" && this.rng() < B.itemChance) {
       const eligible = this.slow === 0 && this.elapsed - this.lastSlowSpawn >= B.slowCooldown;
       const roll = this.rng();
-      const kind = eligible && roll < B.slowWeight
-        ? "slow"
-        : (eligible ? (roll - B.slowWeight) / (1 - B.slowWeight) : roll) < 0.5
-          ? "shield" : "double";
+      const kind = eligible && roll < B.slowWeight ? "slow" : "double";
       if (kind === "slow") this.lastSlowSpawn = this.elapsed;
       this.pickup = {
         kind,
@@ -125,7 +121,6 @@ export class Game {
   }
   collect(kind) {
     if (kind === "coin") this.coins++;
-    if (kind === "shield") this.shield = true;
     if (kind === "slow") {
       if (this.slow > 0) return;
       this.slow = B.slowDuration;
@@ -134,6 +129,7 @@ export class Game {
     this.onEvent("pickup", kind);
   }
   answer() {
+    if (this.state !== "running") return;
     const chosenLane =
       Math.abs(this.x - Math.round(this.x)) < 0.35 ? Math.round(this.x) : -1;
     const selected = this.question.options[chosenLane] ?? null;
@@ -146,12 +142,12 @@ export class Game {
       this.correct++;
       this.combo++;
       this.onEvent("correct", points);
-      this.next();
-    } else if (this.shield) {
-      this.shield = false;
-      this.combo = 0;
-      this.onEvent("shield");
-      this.next();
+      if (this.score >= B.clearScore) {
+        this.state = "cleared";
+        this.onEvent("cleared");
+      } else {
+        this.next();
+      }
     } else {
       this.lastError = { ...this.question, selected };
       this.state = "over";

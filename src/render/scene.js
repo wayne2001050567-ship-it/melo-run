@@ -309,9 +309,7 @@ export class World {
       this.pickup.material.color.set(
         p.kind === "coin"
           ? 0xd5a34d
-          : p.kind === "shield"
-            ? 0x8dafce
-            : p.kind === "slow"
+          : p.kind === "slow"
               ? 0xd3c18a
               : 0xe6a662,
       );

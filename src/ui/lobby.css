@@ -137,3 +137,8 @@ html, body, #app { height: 100%; height: 100dvh; background: var(--color-bg); }
 @media (prefers-reduced-motion: reduce) {
  .spotlight, .character-dots i, .lobby-start, .lobby-open #world { transition: none; }
 }
+
+.lobby-shell .keys .key-uncleared { opacity: .5; }
+.lobby-shell .keys .key-uncleared:hover, .lobby-shell .keys .key-uncleared:focus-visible { opacity: .85; }
+.lobby-shell .keys .key-cleared { opacity: 1; color: #ffe1a0; border-color: #d9a54d; box-shadow: 0 0 12px #d9a54d35; }
+.clear-guide { color: var(--color-muted); font-size: 13px; line-height: 1.7; }

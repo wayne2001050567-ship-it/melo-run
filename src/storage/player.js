@@ -1,3 +1,4 @@
+import { BALANCE } from "../data/config.js";
 const KEY = "melo-run.player.v1";
 export const freshPlayer = () => ({
   version: 1,
@@ -55,6 +56,15 @@ export class PlayerStore {
   }
   best(mode, keys) {
     return this.data.records[this.recordKey(mode, keys)] || 0;
+  }
+  keyBest(key) {
+    return Math.max(0, ...["items", "classic"].map(mode => Math.max(
+      Number(this.data.keyRecords[`${mode}:${key}`]) || 0,
+      this.best(mode, [key]),
+    )));
+  }
+  isKeyCleared(key) {
+    return this.keyBest(key) >= BALANCE.clearScore;
   }
   settle(run) {
     if (this.data.settledRuns.includes(run.id)) return false;

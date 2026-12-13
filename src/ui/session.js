@@ -128,7 +128,7 @@ export class Game {
     set("coins", r.coins);
     this.hud.querySelector("#score").style.fontSize = `${Math.min(innerWidth < 760 && innerHeight <= 740 ? 26 : 32, 130 / r.score.toLocaleString().length)}px`;
     this.hud.querySelector(".swipe-hint").classList.toggle("hint-hidden", r.elapsed >= 5);
-    set("best", `最高 ${Math.max(this.best(), r.score)}`);
+    set("best", `目標 10,000 · 最高 ${Math.max(this.best(), r.score)}`);
     set("combo", `${r.combo} 連擊`);
     set("speed", `${r.speed.toFixed(1)}× 速度`);
     set("key", `${pretty(q.key)} 大調`);
@@ -137,7 +137,6 @@ export class Game {
     this.hud.querySelector("#timer").style.transform =
       `scaleX(${Math.max(0, 1 - r.progress)})`;
     this.hud.querySelector("#effects").innerHTML = [
-      r.shield ? ["shield", "◇", "護盾 · 抵擋一次答錯"] : null,
       r.slow > 0 ? ["slow", `⌛ ${Math.ceil(r.slow)}s`, "沙漏"] : null,
       r.double > 0 ? ["double", `ϟ ${Math.ceil(r.double)}s`, "雙倍積分"] : null,
     ].filter(Boolean).map(([id, text, label]) => `<span data-effect="${id}" aria-label="${label}" title="${label}">${text}</span>`).join("");
@@ -150,7 +149,7 @@ export class Game {
     element.classList.add(className);
   }
   event(type, data) {
-    if (["correct", "pickup", "shield", "over"].includes(type)) this.audio.play(type);
+    if (["correct", "pickup", "cleared", "over"].includes(type)) this.audio.play(type);
     if (type === "correct") {
       const gain = this.hud.querySelector("#score-gain");
       if (gain) gain.textContent = `+${data}`;
@@ -178,7 +177,7 @@ export class Game {
       this.panel.className = "";
       this.panel.innerHTML = "";
     }
-    if (type === "over") {
+    if (type === "over" || type === "cleared") {
       this.settle();
       this.results();
     }
@@ -202,12 +201,12 @@ export class Game {
     });
   }
   results() {
-    this.screen = "over";
+    this.screen = this.runner.state === "cleared" ? "cleared" : "over";
     this.hud.hidden = true;
     const r = this.runner,
-      q = r.lastError;
+      q = r.lastError, cleared = r.state === "cleared";
     this.panel.className = "overlay";
-    this.panel.innerHTML = `<section class="card result-card"><span class="eyebrow">A LITTLE BETTER, EVERY RUN</span><h2>每一步，都是進步。</h2><div class="result-score"><small>本次分數</small><strong>${r.score.toLocaleString()}</strong></div><div class="result-stats"><div><small>答對題數</small><b>${r.correct}</b></div><div><small>獲得金幣</small><b>● ${r.coins}</b></div><div><small>最高紀錄</small><b>${this.best()}</b></div></div><div class="review"><small>最後一題 · ${pretty(q.key)} 大調</small><strong>${pretty(q.note)} → ${q.answer} 級</strong><p>你的答案：${q.selected ?? "換道中，未進入答案門"}</p></div><button class="primary" id="again">再跑一次 ↗</button><button class="text-button" id="home">返回首頁</button>${this.store.error ? '<p class="save-warning">本機儲存失敗，本局紀錄尚未保存。</p>' : ""}</section>`;
+    this.panel.innerHTML = `<section class="card result-card"><span class="eyebrow">A LITTLE BETTER, EVERY RUN</span><h2>${cleared ? "挑戰通關！" : "每一步，都是進步。"}</h2><div class="result-score"><small>本次分數</small><strong>${r.score.toLocaleString()}</strong></div><div class="result-stats"><div><small>答對題數</small><b>${r.correct}</b></div><div><small>獲得金幣</small><b>● ${r.coins}</b></div><div><small>最高紀錄</small><b>${this.best()}</b></div></div>${cleared ? '<div class="review"><strong>達成 10,000 分！</strong><p>通關紀錄已儲存，繼續挑戰其他調性吧。</p></div>' : `<div class="review"><small>最後一題 · ${pretty(q.key)} 大調</small><strong>${pretty(q.note)} → ${q.answer} 級</strong><p>你的答案：${q.selected ?? "換道中，未進入答案門"}</p></div>`}<button class="primary" id="again">再跑一次 ↗</button><button class="text-button" id="home">返回首頁</button>${this.store.error ? '<p class="save-warning">本機儲存失敗，本局紀錄尚未保存。</p>' : ""}</section>`;
     this.panel.querySelector("#again").onclick = () => this.start();
     this.panel.querySelector("#home").onclick = () => this.home();
   }
