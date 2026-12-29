@@ -4,7 +4,8 @@ import { KEYS, SCALES, pretty } from '../theory/note-degree.js';
 // Only completed challenges enter this registry; future question types can add
 // their configuration view here without becoming unfinished playable entries.
 export const LOBBY_CHALLENGES = [{id:'note-degree',title:'調性級數',description:'看音名，跑向對應級數。'}];
-const PAGES = ['home','ranking','collection','theory','settings'];
+import { ranking, loadScores } from "../learning/ranking.js";
+const PAGES = ['academy','guide','home','ranking','collection','theory','settings'];
 const PATHS = {
  home:'M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10',
  ranking:'M4 21V11h5v10M10 21V5h5v16M16 21v-7h5v7',
@@ -31,23 +32,36 @@ export class Lobby {
  brand(){return `<div class="lobby-brand"><span>迷錄音樂工作室</span><h1>Melo <em>Run</em><i>♪</i></h1></div>`;}
  header(){return `<header class="lobby-header">${this.brand()}<div class="lobby-wallet" aria-label="累積金幣">${icon('coin')}<strong id="lobby-coins">${this.game.store.data.coins.toLocaleString()}</strong></div><button class="icon-button" data-page="settings" aria-label="設定">${icon('settings')}</button></header>`;}
  preview(collection=false){return `<section class="lobby-preview ${collection?'collection-preview':''}" aria-label="角色展示"><div class="stage-lights" aria-hidden="true"></div><div class="spotlight ${this.switching?'switching':''}"><div id="character-stage" class="character-stage" role="img" aria-label="${this.current.name}的正面3D角色展示"></div></div><button class="character-arrow previous" data-cycle="-1" aria-label="上一個角色">${icon('arrow')}</button><button class="character-arrow next" data-cycle="1" aria-label="下一個角色">${icon('arrow')}</button><div class="character-info" aria-live="polite"><span class="lobby-kicker">${collection?'CHARACTER COLLECTION':'READY FOR YOUR NEXT RUN'}</span><h2 id="character-name">${this.current.name}</h2><p id="character-description">${this.current.lobby?.tagline||'準備好，一起出發。'}</p></div><div class="character-dots" aria-label="選擇角色">${this.characters.map(d=>`<button data-character="${d.id}" aria-label="${d.name}" aria-pressed="${d.id===this.current.id}"><i></i></button>`).join('')}</div></section>`;}
- home(){const g=this.game;return `${this.header()}${this.preview()}<button class="challenge-summary" data-page="theory" aria-label="設定目前樂理挑戰"><span><small>目前挑戰</small><strong>${this.summary()}</strong><span>${modes[g.settings.mode]}<i>｜</i>最高紀錄 ${g.best().toLocaleString()}</span></span>${icon('arrow')}</button><button id="start" class="primary lobby-start">開始奔跑 <span>↗</span></button>`;}
+ home(){const g=this.game;return `${this.header()}${this.preview()}<div class="challenge-pair"><button class="challenge-summary" data-page="theory" aria-label="設定目前樂理挑戰"><span><small>目前挑戰</small><strong>${this.summary()}</strong><span>${modes[g.settings.mode]}<i>｜</i>最高紀錄 ${g.best().toLocaleString()}</span></span>${icon('arrow')}</button><button class="learn-entry" data-page="academy"><b>學習闖關</b><span>★ ${g.learning.progress} / 36</span></button></div><button id="start" class="primary lobby-start">開始奔跑 <span aria-hidden="true">♪</span></button>`;}
  title(title,subtitle){return `<header class="lobby-page-title"><button class="icon-button back-button" data-page="home" aria-label="返回首頁">${icon('arrow')}</button><div><span class="lobby-kicker">MELO MUSIC STUDIO</span><h1>${title}</h1>${subtitle?`<p>${subtitle}</p>`:''}</div></header>`;}
  scalePreview(){
   const s=this.game.settings,keys=s.keyMode==='all'?KEYS:s.keys;
   return `<section class="scale-preview" aria-labelledby="scale-preview-title"><h2 id="scale-preview-title">先認識調性 · 1–7 級</h2><p>上排是級數，下排是對應音名。記住後，再出發挑戰。</p><table aria-label="目前所選調性的級數與音名對照"><thead><tr><th scope="col">大調</th>${Array.from({length:7},(_,i)=>`<th scope="col">${i+1} 級</th>`).join('')}</tr></thead><tbody>${keys.map(k=>`<tr data-scale="${k}"><th scope="row">${pretty(k)}</th>${SCALES[k].map(note=>`<td>${pretty(note)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;
  }
- theory(){const s=this.game.settings;return `${this.title('樂理挑戰','挑一個調性，練出你的節奏。')}<div class="lobby-page-content"><section class="challenge-topic"><span class="topic-mark">♪</span><div><small>目前題庫</small><h2>${LOBBY_CHALLENGES[0].title}</h2><p>${LOBBY_CHALLENGES[0].description}</p></div></section><section class="lobby-section"><h2>調性挑戰</h2><p class="clear-guide">單局 10,000 分通關 · ✓ 已通關調性<br>混合模式依各調性得分分別記錄。</p><div class="segmented" id="key-mode">${[['single','單一調性'],['mixed','自訂混合'],['all','十二大調']].map(([v,t])=>`<button data-value="${v}" aria-pressed="${s.keyMode===v}" class="${s.keyMode===v?'active':''}">${t}</button>`).join('')}</div><div class="keys" ${s.keyMode==='all'?'hidden':''}>${KEYS.map(k=>`<button data-key="${k}" aria-pressed="${s.keys.includes(k)}" class="${s.keys.includes(k)?'selected':''} ${this.game.store.isKeyCleared(k)?'key-cleared':'key-uncleared'}" aria-label="${pretty(k)} 大調 · ${this.game.store.isKeyCleared(k)?'已通關':'未通關'} · 最高 ${this.game.store.keyBest(k)} / ${BALANCE.clearScore} 分">${pretty(k)}${this.game.store.isKeyCleared(k)?' ✓':''}</button>`).join('')}</div>${this.scalePreview()}</section><section class="lobby-section"><h2>遊戲模式</h2><div class="mode-options">${[['items','◇','輕盈冒險','沙漏與雙倍積分'],['classic','♫','純粹練習','無道具']].map(([v,i,t,d])=>`<button data-mode="${v}" class="mode ${s.mode===v?'selected':''}" aria-pressed="${s.mode===v}"><span>${i}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div></section><p class="saved-note">設定自動儲存，下次接著挑戰。</p><button class="secondary" data-page="home">完成設定 · 返回大廳</button></div>`;}
- ranking(){const g=this.game,records=[...Object.values(g.store.data.records),...Object.values(g.store.data.modeRecords)].map(Number).filter(Number.isFinite);return `${this.title('個人紀錄','每一次進步，都值得記住。')}<div class="lobby-page-content"><section class="personal-record"><span class="record-note">♬</span><small>個人最高紀錄</small><strong>${Math.max(0,...records).toLocaleString()}</strong><span>PERSONAL BEST</span></section><div class="record-grid"><div><small>輕盈冒險</small><strong>${Number(g.store.data.modeRecords.items||0).toLocaleString()}</strong></div><div><small>純粹練習</small><strong>${Number(g.store.data.modeRecords.classic||0).toLocaleString()}</strong></div></div><p class="development-note">線上排行榜開發中<br><span>目前顯示這台裝置上的個人紀錄。</span></p></div>`;}
- collection(){return `${this.title('角色收藏',`${this.characters.length} 位夥伴，陪你跑出新紀錄。`)}${this.preview(true)}<div class="collection-list">${this.characters.map(d=>`<button data-character="${d.id}" aria-pressed="${d.id===this.current.id}"><span class="collection-symbol">${d.id==='melo'?'♬':'♪'}</span><span><b>${d.name}</b><small>${d.lobby?.tagline||''}</small></span><span class="selection-label">${d.id===this.current.id?'已選用':'選用'}</span></button>`).join('')}</div>`;}
+ academy(){return this.game.learning.map();}
+ guide(){return this.game.learning.intro();}
+ theory(){const s=this.game.settings;return `${this.title('樂理挑戰','挑一個調性，練出你的節奏。')}<div class="lobby-page-content"><button class="learn-link" data-page="academy">學習闖關 · 樂理、聽力、節奏、級數</button><section class="challenge-topic"><span class="topic-mark">♪</span><div><small>目前題庫</small><h2>${LOBBY_CHALLENGES[0].title}</h2><p>${LOBBY_CHALLENGES[0].description}</p></div></section><section class="lobby-section"><h2>調性挑戰</h2><p class="clear-guide">單局 10,000 分通關 · ✓ 已通關調性<br>混合模式依各調性得分分別記錄。</p><div class="segmented" id="key-mode">${[['single','單一調性'],['mixed','自訂混合'],['all','十二大調']].map(([v,t])=>`<button data-value="${v}" aria-pressed="${s.keyMode===v}" class="${s.keyMode===v?'active':''}">${t}</button>`).join('')}</div><div class="keys" ${s.keyMode==='all'?'hidden':''}>${KEYS.map(k=>`<button data-key="${k}" aria-pressed="${s.keys.includes(k)}" class="${s.keys.includes(k)?'selected':''} ${this.game.store.isKeyCleared(k)?'key-cleared':'key-uncleared'}" aria-label="${pretty(k)} 大調 · ${this.game.store.isKeyCleared(k)?'已通關':'未通關'} · 最高 ${this.game.store.keyBest(k)} / ${BALANCE.clearScore} 分">${pretty(k)}${this.game.store.isKeyCleared(k)?' ✓':''}</button>`).join('')}</div>${this.scalePreview()}</section><section class="lobby-section"><h2>遊戲模式</h2><div class="mode-options">${[['items','◇','輕盈冒險','沙漏與雙倍積分'],['classic','♫','純粹練習','無道具']].map(([v,i,t,d])=>`<button data-mode="${v}" class="mode ${s.mode===v?'selected':''}" aria-pressed="${s.mode===v}"><span>${i}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div></section><p class="saved-note">設定自動儲存，下次接著挑戰。</p><button class="secondary" data-page="home">完成設定 · 返回大廳</button></div>`;}
+ ranking(){const g=this.game,records=[...Object.values(g.store.data.records),...Object.values(g.store.data.modeRecords)].map(Number).filter(Number.isFinite);return `${this.title('個人紀錄','每一次進步，都值得記住。')}<div class="lobby-page-content"><section class="personal-record"><span class="record-note">♬</span><small>個人最高紀錄</small><strong>${Math.max(0,...records).toLocaleString()}</strong><span>PERSONAL BEST</span></section><div class="record-grid"><div><small>輕盈冒險</small><strong>${Number(g.store.data.modeRecords.items||0).toLocaleString()}</strong></div><div><small>純粹練習</small><strong>${Number(g.store.data.modeRecords.classic||0).toLocaleString()}</strong></div></div>${ranking(g.store.data)}</div>`;}
+ collection(){return `${this.title('角色收藏',`${this.characters.length} 位夥伴，陪你跑出新紀錄。`)}${this.preview(true)}<div class="collection-list">${this.characters.map(d=>`<button data-character="${d.id}" aria-pressed="${d.id===this.current.id}"><span class="collection-symbol">${d.id==='melo'?'♬':'♪'}</span><span><b>${d.name}</b><small>${d.lobby?.tagline||''}</small></span><span class="selection-label">${d.id===this.current.id?'已選用':'選用'}</span></button>`).join('')}</div>${this.shop()}`;}
+ shop(){
+   const p=this.game.store.data, d=CHARACTERS.mengmeng;
+   if(p.unlockedCharacters.includes(d.id))return "";
+   const enough=p.coins>=d.price;
+   return `<section class="learn-shop"><h2>角色商店 · ${p.coins} 枚金幣</h2>
+     <b>${d.name}</b><p>${d.lobby.tagline}</p>
+     <button class="secondary" data-buy="mengmeng" ${enough?"":"disabled"}>解鎖 · ${d.price} 枚金幣${enough?"":"（還差 "+(d.price-p.coins)+" 枚）"}</button></section>`;
+ }
  settings(){return `${this.title('設定','用喜歡的節奏，開始遊戲。')}<div class="lobby-page-content"><section class="setting-row"><div>${icon('sound')}<span><b>遊戲音效</b><small>答題與道具的聲音回饋</small></span></div><button id="sound" class="sound-toggle" aria-pressed="${this.game.settings.sound}" aria-label="切換音效">${this.game.settings.sound?'開啟':'關閉'}</button></section><p class="saved-note">角色、挑戰與紀錄保存在這台裝置。<br>首次完成快取後，可離線開啟遊戲。</p></div>`;}
  show(page='home',{preserve=false}={}){
   const g=this.game,scroll=preserve?g.panel.scrollTop:0;
+  g.learning.sound.stop();
+  g.pendingCourse=null;
   g.pendingStart=null;g.countdown=null;g.startSuspended=false;
   g.screen=page;g.root.dataset.screen=page;g.root.classList.add('lobby-open');g.runner.state='idle';g.hud.hidden=true;
   g.panel.className=`lobby-shell lobby-${page}`;
   g.panel.innerHTML=this[page]()+this.nav(page)+(g.store.error?'<p class="lobby-save-warning">無法儲存紀錄，請檢查裝置儲存空間。</p>':'');
   g.panel.scrollTop=scroll;
+  if(page==="ranking")loadScores(g.panel.querySelector("#online-scores"),g.store.data);
   g.world.setLobbyViewport(g.panel.querySelector('#character-stage'));
   this.bindSwipe();this.refreshCharacter();
  }
@@ -58,7 +72,7 @@ export class Lobby {
   if(name)name.textContent=this.current.name;
   const description=g.panel.querySelector('#character-description');if(description)description.textContent=this.current.lobby?.tagline||'';
   g.panel.querySelectorAll('[data-character]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.character===this.current.id));const text=b.querySelector('.selection-label');if(text)text.textContent=b.dataset.character===this.current.id?'已選用':'選用';});
-  const start=g.panel.querySelector('#start');if(start){start.disabled=this.switching||g.world.character.status==='loading';start.innerHTML=start.disabled?'角色準備中…':'開始奔跑 <span>↗</span>';}
+  const start=g.panel.querySelector('#start');if(start){start.disabled=this.switching||g.world.character.status==='loading';start.innerHTML=start.disabled?'角色準備中…':'開始奔跑 <span aria-hidden="true">♪</span>';}
   g.panel.querySelector('#character-stage')?.setAttribute('aria-label',`${this.current.name}的正面3D角色展示`);
   g.panel.querySelector('.lobby-preview')?.setAttribute('aria-busy',String(this.switching||g.world.character.status==='loading'));
  }
@@ -86,6 +100,14 @@ export class Lobby {
  click(e){
   if(!this.isOpen)return;const b=e.target.closest('button');if(!b||b.disabled)return;
   const g=this.game,s=g.settings;
+  if(g.learning.click(b))return;
+  if(b.dataset.buy){
+    if(g.store.buy(b.dataset.buy)){
+      this.show("collection");
+      this.select(b.dataset.buy);
+    }else g.feedback("未能解鎖，金幣已保留");
+    return;
+  }
   if(b.dataset.page){this.show(b.dataset.page);return;}
   if(b.dataset.character){this.select(b.dataset.character);return;}
   if(b.dataset.cycle){this.cycle(Number(b.dataset.cycle));return;}

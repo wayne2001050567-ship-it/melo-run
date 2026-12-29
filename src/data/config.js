@@ -58,6 +58,19 @@ CHARACTERS.mysteryStudent = {
     tagline: "跟著節奏，一起出發。",
   },
 };
+CHARACTERS.mengmeng = {
+  id: "mengmeng",
+  name: "萌萌",
+  price: 60,
+  factory: "gltf",
+  modelUrl: "./models/mengmeng.glb",
+  animation: "Walking",
+  inPlaceAnimation: true,
+  height: 1.9,
+  runScale: 1.35,
+  rotationY: Math.PI,
+  lobby: { rotationY: 0, poseAnimation: "Walking", tagline: "踩著拍子，漫步迷錄夜巷。" },
+};
 export const MAPS = {
   studioStreet: {
     id: "studioStreet",

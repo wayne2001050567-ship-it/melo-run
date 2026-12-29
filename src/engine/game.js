@@ -1,5 +1,6 @@
 import { BALANCE as B } from "../data/config.js";
 import { QUESTION_TYPES, KEYS } from "../theory/note-degree.js";
+import { loadQuestion, updateLesson } from "../learning/run.js";
 export class Game {
   constructor({
     rng = Math.random,
@@ -11,7 +12,8 @@ export class Game {
     this.generator = QUESTION_TYPES[questionType];
     this.state = "home";
   }
-  start({ mode = "items", keys = ["C"] } = {}) {
+  start({ mode = "items", keys = ["C"], course = null } = {}) {
+    this.course = course;
     this.mode = mode;
     this.keys = keys.filter((k) => KEYS.includes(k));
     if (!this.keys.length) this.keys = ["C"];
@@ -37,7 +39,8 @@ export class Game {
       keyScores: {},
     });
     this.state = "running";
-    this.next();
+    if (course) loadQuestion(this);
+    else this.next();
   }
   get baseSpeed() {
     return 1 + Math.floor(this.correct / B.speedEvery) * B.speedStep;
@@ -68,7 +71,7 @@ export class Game {
     this.onEvent("question");
   }
   move(dir) {
-    if (this.state === "running")
+    if (this.state === "running" && !(this.course && (this.committed || this.question.bpm)))
       this.lane = Math.max(0, Math.min(2, this.lane + dir));
   }
   pause() {
@@ -85,6 +88,7 @@ export class Game {
   }
   update(dt) {
     if (this.state !== "running" || !Number.isFinite(dt) || dt <= 0) return;
+    if (this.course) return updateLesson(this, Math.min(dt, .25));
     let left = Math.min(dt, 0.25);
     while (left > 1e-8 && this.state === "running") {
       // Stop exactly at each pickup/answer boundary, then consume the remaining

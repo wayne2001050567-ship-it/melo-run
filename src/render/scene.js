@@ -227,7 +227,11 @@ export class World {
     ctx.font = "bold 170px system-ui";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(n, 128, 146);
+    const text = String(n);
+    if (ctx.measureText(text).width > 212) {
+      ctx.font = "bold " + Math.floor(170 * 212 / ctx.measureText(text).width) + "px system-ui";
+    }
+    ctx.fillText(text, 128, 146, 212);
     ctx.font = "22px system-ui";
     ctx.fillStyle = this.theme.decor;
     ctx.fillText("MELO", 128, 270);
@@ -277,7 +281,7 @@ export class World {
     this.character.root.scale.setScalar(this.characterDefinition.runScale || 1);
     if(!this.map)return;
     this.map.root.visible = true;
-    this.gates.visible = game.state!=="countdown";
+    this.gates.visible = game.state!=="countdown" && !game.question?.bpm;
     this.lobbyPlatform.visible = false;
     if (game.question !== this.lastQuestion) {
       this.gates.clear();
@@ -293,7 +297,7 @@ export class World {
     }
     const active = game.state === "running";
     if (game.state !== "countdown") this.distance = game.distance || 0;
-    this.map.update(this.distance, this.camera);
+    this.map.update(this.distance, this.camera, this.characterDefinition.id);
     this.character.root.position.x = game.state==='countdown'?0:(game.x ?? 1) * 2.3 - 2.3;
     this.character.animate(game.elapsed || 0, active, dt, game.speed || 1);
     this.gates.position.z = -24 * (1 - (game.progress || 0));

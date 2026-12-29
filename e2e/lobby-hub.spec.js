@@ -4,7 +4,10 @@ test.use({serviceWorkers:"block"});
 for(const [width,height] of [[390,844],[393,852],[320,568],[1280,850]]){
  test(`遊戲大廳取景、選角與主要操作 ${width}×${height}`,async({page,browserName})=>{
   const errors=[],requests=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(r.url().endsWith('.glb'))requests.push(r.url());});
-  if(width===390)await page.route('**/models/mystery-student.glb',async route=>{await new Promise(resolve=>setTimeout(resolve,350));await route.continue();});
+  // Keep the model in flight until the fade is observed, including on software WebGL.
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  if(width===390)await page.route('**/models/mystery-student.glb',async route=>{await pending;await route.continue();});
   await page.setViewportSize({width,height});await page.goto('/');await expect(page.locator('#start')).toBeEnabled({timeout:25000});
   expect(requests.some(u=>/mystery-student|melo-studio|mengmeng/.test(u))).toBe(false);
   await expect(page.locator('.lobby-nav button')).toHaveCount(4);
@@ -17,7 +20,7 @@ for(const [width,height] of [[390,844],[393,852],[320,568],[1280,850]]){
   await expect.poll(()=>page.locator('canvas').evaluate(c=>c.meloCharacter.lobbyFrame?.every(([x,y])=>Math.abs(x)<=.9&&Math.abs(y)<=.9))).toBe(true);
   if(width===390)await page.screenshot({path:`reports/hub-frog-${browserName}.png`});
   await page.locator('[data-cycle="1"]').click();
-  if(width===390)await expect(page.locator('#world')).toHaveCSS('opacity','0');
+  try { if(width===390)await expect(page.locator('#world')).toHaveCSS('opacity','0'); } finally { release(); }
   await expect(page.locator('#start')).toBeEnabled({timeout:20000});
   await expect(page.locator('#character-name')).toHaveText('神秘女國中生');
   await expect.poll(()=>page.locator('canvas').evaluate(c=>c.meloCharacter.activeAnimation)).toBe('LobbyIdle');
@@ -54,7 +57,7 @@ test('導覽、設定保存、個人紀錄、收藏與非預覽頁暫停3D',asyn
  await page.screenshot({path:`reports/hub-theory-${browserName}.png`});
  await page.locator('[data-page="home"]').first().click();await expect(page.locator('.challenge-summary')).toContainText('自訂混合');await expect(page.locator('.challenge-summary')).toContainText('純粹練習');
  await page.reload();await expect(page.locator('.challenge-summary')).toContainText('自訂混合');await expect(page.locator('#lobby-coins')).toHaveText('2,468');
- await page.locator('[data-page="ranking"]').click();await expect(page.locator('.personal-record strong')).toHaveText('1,700');await expect(page.locator('.development-note')).toContainText('開發中');
+ await page.locator('[data-page="ranking"]').click();await expect(page.locator('.personal-record strong')).toHaveText('1,700');await expect(page.locator('.learn-board')).toContainText('綜合闖關');
  await page.screenshot({path:`reports/hub-ranking-${browserName}.png`});
  await page.locator('[data-page="collection"]').click();await expect(page.locator('.collection-list > button')).toHaveCount(2);
  await page.locator('.collection-list [data-character="mysteryStudent"]').click();await expect(page.locator('#character-name')).toHaveText('神秘女國中生');

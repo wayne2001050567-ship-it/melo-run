@@ -11,6 +11,7 @@ import { bindInput } from "../engine/input.js";
 import { StartCountdown } from "./countdown.js";
 import { AudioFeedback } from "./audio.js";
 import { Lobby } from "./lobby.js";
+import { Learning } from "../learning/learning.js";
 export class Game {
   constructor(root) {
     this.root = root;
@@ -39,6 +40,7 @@ export class Game {
     this.runner.onEvent = (type, data) => this.event(type, data);
     bindInput(root.querySelector("#world"), this.runner);
     this.lobby = new Lobby(this);
+    this.learning = new Learning(this);
     this.home();
     this.world.character.ready.then(() => {
       this.lobby.refreshCharacter();
@@ -50,15 +52,24 @@ export class Game {
     window.addEventListener('blur',suspendStart);
     let last = performance.now();
     const frame = (now) => {
-      const dt = Math.min((now - last) / 1000, 0.1);
+      const wallTime = (now - last) / 1000;
+      const dt = Math.min(wallTime, 0.1);
       last = now;
       if(this.screen==='countdown'&&this.countdown){
-        const changed=this.countdown.update(dt);
+        const changed=this.countdown.update(wallTime);
         if(this.countdown.done){this.countdown=null;this.pendingStart=null;this.beginRun();}
         else if(changed)this.drawCountdown();
       }
       this.runner.update(dt);
-      if (!document.hidden && (!this.lobby.isOpen || this.lobby.needsPreview)) this.world.update(this.runner, dt);
+      if (this.screen === "lesson") this.learning.refresh();
+      // The stationary night scene only needs one frame behind a modal.
+      const frozen = this.screen === "pause" || this.screen === "lesson-result" ||
+        (this.screen === "countdown" && this.countdown);
+      const key = frozen ? [this.screen, innerWidth, innerHeight, this.world.map?.status,
+        this.world.map?.metrics?.guest?.status].join(":") : null;
+      if (!document.hidden && (!this.lobby.isOpen || this.lobby.needsPreview) &&
+          (!key || key !== this.frozenFrame)) this.world.update(this.runner, dt);
+      this.frozenFrame = key;
       this.hudTime = (this.hudTime || 0) + dt;
       if (this.screen === "play" && this.hudTime > 0.05) {
         this.drawHud();
@@ -83,8 +94,9 @@ export class Game {
     this.audio.enabled = this.settings.sound;
   }
   home() { this.lobby.show('home'); }
-  async start() {
+  async start(course = null) {
     if(this.pendingStart||this.world.character.status==='loading'||this.lobby.switching)return;
+    this.pendingCourse = course;
     this.root.classList.remove("lobby-open");
     const token={};this.pendingStart=token;this.startSuspended=false;
     this.audio.enabled=this.settings.sound;this.audio.unlock();
@@ -109,13 +121,16 @@ export class Game {
       globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     this.runKeys = [...this.keys()];
     this.runMode = this.settings.mode;
-    this.runner.start({ keys: this.runKeys, mode: this.runMode });
+    const course = this.pendingCourse;
+    this.pendingCourse = null;
+    this.runner.start({ keys: this.runKeys, mode: this.runMode, course });
+    if (course) return;
     this.screen = "play";
     this.root.dataset.screen = "play";
     this.panel.innerHTML = "";
     this.panel.className = "";
     this.hud.hidden = false;
-    this.hud.innerHTML = `<div class="hud-top"><div class="score-box"><small>分數</small><strong id="score">0</strong><span id="score-gain" aria-hidden="true"></span></div><button id="pause" aria-label="暫停">Ⅱ</button><div class="hud-tools"><div class="hud-coins">● <span id="coins">0</span></div><div id="effects" aria-label="生效中的道具"></div></div></div><div class="hud-sub"><span id="best"></span><span id="combo"></span><span id="speed"></span></div><section class="question"><div id="key"></div><strong id="note"></strong><small>跑向對應級數</small><div class="timer"><i id="timer"></i></div></section><div class="sr-only" id="gate-options" aria-label="左、中、右答案門"></div><div class="swipe-hint">← 左右滑動換道 →</div>`;
+    this.hud.innerHTML = `<div class="hud-top"><div class="score-box"><small>分數</small><strong id="score">0</strong><span id="score-gain" aria-hidden="true"></span></div><button id="pause" aria-label="暫停"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button><div class="hud-tools"><div class="hud-coins">● <span id="coins">0</span></div><div id="effects" aria-label="生效中的道具"></div></div></div><div class="hud-sub"><span id="best"></span><span id="combo"></span><span id="speed"></span></div><section class="question"><div id="key"></div><strong id="note"></strong><small>跑向對應級數</small><div class="timer"><i id="timer"></i></div></section><div class="sr-only" id="gate-options" aria-label="左、中、右答案門"></div><div class="swipe-hint">← 左右滑動換道 →</div>`;
     this.hud.querySelector("#pause").onclick = () => this.runner.pause();
     this.drawHud();
   }
@@ -149,6 +164,10 @@ export class Game {
     element.classList.add(className);
   }
   event(type, data) {
+    if (type === "lesson-question") return this.learning.draw();
+    if (type === "explain") return this.learning.explain(data);
+    if (type === "pause") this.learning.sound.stop();
+    if (type === "resume" && this.runner.course) return this.learning.draw();
     if (["correct", "pickup", "cleared", "over"].includes(type)) this.audio.play(type);
     if (type === "correct") {
       const gain = this.hud.querySelector("#score-gain");
@@ -162,8 +181,16 @@ export class Game {
       this.panel.className = "overlay";
       this.panel.innerHTML =
         '<section class="card pause-card"><span class="eyebrow">TAKE A BREATH</span><h2>休息一個小節</h2><p>準備好了，就繼續向前。</p><button id="resume" class="primary">繼續奔跑</button><button id="restart" class="secondary">重新開始</button><button id="home" class="text-button">返回首頁</button></section>';
-      this.panel.querySelector("#resume").onclick = () => this.runner.resume();
+      if (this.runner.course) {
+        this.panel.querySelector("p").textContent = "重新開始或離開，本輪不計分。";
+        this.panel.querySelector("#resume").textContent = "繼續練習";
+      }
+      this.panel.querySelector("#resume").onclick = () => {
+        this.audio.unlock();
+        this.runner.resume();
+      };
       this.panel.querySelector("#restart").onclick = () => {
+        if (this.runner.course) return this.learning.start(this.runner.course.id);
         this.settle();
         this.start();
       };
@@ -190,7 +217,7 @@ export class Game {
     this.toast.classList.add("show");
   }
   settle() {
-    if (!this.runId) return;
+    if (!this.runId || this.runner.course) return;
     this.store.settle({
       id: this.runId,
       score: this.runner.score,

@@ -1,4 +1,4 @@
-import { BALANCE } from "../data/config.js";
+import { BALANCE, CHARACTERS } from "../data/config.js";
 const KEY = "melo-run.player.v1";
 export const freshPlayer = () => ({
   version: 1,
@@ -12,6 +12,10 @@ export const freshPlayer = () => ({
   map: "studioStreet",
   settings: { sound: true, mode: "items", keys: ["C"], keyMode: "single" },
   settledRuns: [],
+  lessonBests: {},
+  mistakes: [],
+  mixScores: [],
+  playerId: null,
 });
 export class PlayerStore {
   constructor(storage = globalThis.localStorage) {
@@ -36,6 +40,10 @@ export class PlayerStore {
         records: raw.records || {},
         keyRecords: raw.keyRecords || {},
         modeRecords: { ...base.modeRecords, ...raw.modeRecords },
+        unlockedCharacters: Array.isArray(raw.unlockedCharacters) ? [...new Set(["melo", ...raw.unlockedCharacters])] : ["melo"],
+        lessonBests: raw.lessonBests || {},
+        mistakes: Array.isArray(raw.mistakes) ? raw.mistakes.slice(0, 20) : [],
+        mixScores: Array.isArray(raw.mixScores) ? raw.mixScores.slice(0, 10) : [],
         settledRuns: Array.isArray(raw.settledRuns) ? raw.settledRuns : [],
       };
     } catch {
@@ -65,6 +73,33 @@ export class PlayerStore {
   }
   isKeyCleared(key) {
     return this.keyBest(key) >= BALANCE.clearScore;
+  }
+  buy(id) {
+    const cost = CHARACTERS[id]?.price;
+    const p = this.data;
+    if (!cost || p.unlockedCharacters.includes(id) || p.coins < cost) return false;
+    p.coins -= cost;
+    p.unlockedCharacters.push(id);
+    this.save();
+    if (!this.error) return true;
+    p.coins += cost;
+    p.unlockedCharacters.pop();
+    return false;
+  }
+  finishLesson(run) {
+    const p = this.data, { id, items, answers } = run.course;
+    if (items.length !== answers.length || p.settledRuns.includes(run.id)) return false;
+    p.settledRuns.push(run.id);
+    p.coins += run.coins;
+    if (typeof id === "number") {
+      p.lessonBests[id] = Math.max(p.lessonBests[id] || 0, run.correct);
+    }
+    if (id === "mix") {
+      p.mixScores = [...p.mixScores, { score: run.score, hero: p.character, date: Date.now() }]
+        .sort((a, b) => b.score - a.score || b.date - a.date).slice(0, 10);
+    }
+    this.save();
+    return true;
   }
   settle(run) {
     if (this.data.settledRuns.includes(run.id)) return false;
