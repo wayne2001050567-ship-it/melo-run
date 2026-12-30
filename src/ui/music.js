@@ -6,9 +6,10 @@ export function quietQuestion(q) {
 // The MP3 travels inside the game bundle so private previews never need
 // another authenticated request or a media range request to play it.
 export class Music {
-  constructor(audio, settings, track, update, percussion) {
+  constructor(audio, settings, track, update, percussion, solo) {
     this.pace = arrangement(1);
     this.band = new Percussion(percussion);
+    this.lead = new Percussion(solo,16);
     Object.assign(this, {audio, settings, track, update, level:.31, offset:0, hidden:document.hidden});
     this.mediaMode = settings.musicPlayer === "media";
     const gesture = e => {
@@ -42,7 +43,7 @@ export class Music {
     if(!this.source) return this.offset;
     return (this.offset + (this.source.context.currentTime-this.started)*this.pace.rate) % this.source.loopEnd;
   }
-  setSpeed(speed) {
+  setSpeed(speed, fever=false) {
     const pace=arrangement(speed);
     if(this.source && pace.rate!==this.pace.rate) {
       this.offset=this.position();
@@ -55,6 +56,9 @@ export class Music {
     if(speed===1 && !pace.shaker)this.band.stop();
     if(this.playing && (pace.shaker || this.band.source))
       this.band.follow(this.audio.context,this.position(),pace,this.level*1.5,this.mediaMode);
+    if (fever && this.playing) {
+      this.lead.follow(this.audio.context, this.position(), {...pace,shaker:.52,drums:.52}, this.level*1.5, this.mediaMode);
+    } else this.lead?.stop();
     return pace.bpm;
   }
   setLevel(value) {
@@ -76,6 +80,7 @@ export class Music {
   }
   stop() {
     this.band.stop();
+    this.lead?.stop();
     clearTimeout(this.check);
     if (this.source) {
       this.offset = this.position();
@@ -98,6 +103,8 @@ export class Music {
     if (!this.media) {
       this.media = new Audio(this.track);
       this.media.loop = true;
+      this.media.preservesPitch = false;
+      this.media.webkitPreservesPitch = false;
       this.media.setAttribute('playsinline', '');
       for (const event of ['playing','pause','error']) this.media.addEventListener(event,this.update);
     }
@@ -135,6 +142,7 @@ export class Music {
     const ctx = this.audio.context;
     if (!ctx) this.mediaMode = true;
     this.band.prepare(ctx);
+    this.lead.prepare(ctx);
     if (this.mediaMode) return this.playMedia();
     if (ctx !== this.ctx) {
       this.stop();

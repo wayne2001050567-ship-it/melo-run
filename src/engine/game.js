@@ -24,6 +24,9 @@ export class Game {
       coins: 0,
       correct: 0,
       combo: 0,
+      fever: 0,
+      feverBonus: 0,
+      feverCount: 0,
       lane: 1,
       x: 1,
       progress: 0,
@@ -102,6 +105,7 @@ export class Game {
         Math.sign(this.lane - this.x) *
         Math.min(Math.abs(this.lane - this.x), step / B.laneDuration);
       this.elapsed += step;
+      this.fever = Math.max(0, this.fever - step);
       this.slow = Math.max(0, this.slow - step);
       this.double = Math.max(0, this.double - step);
       const before = this.progress;
@@ -123,8 +127,15 @@ export class Game {
       if (this.progress >= 1 - 1e-10) this.answer();
     }
   }
+  awardCoins(amount) {
+    this.coins += amount;
+    if (this.fever > 0) {
+      this.feverBonus += amount;
+      this.coins += amount;
+    }
+  }
   collect(kind) {
-    if (kind === "coin") this.coins++;
+    if (kind === "coin") this.awardCoins(1);
     if (kind === "slow") {
       if (this.slow > 0) return;
       this.slow = B.slowDuration;
@@ -142,9 +153,13 @@ export class Game {
       this.score += points;
       this.keyScores[this.question.key] =
         (this.keyScores[this.question.key] || 0) + points;
-      this.coins += B.answerCoins;
       this.correct++;
       this.combo++;
+      if (this.combo % B.feverEvery === 0) {
+        this.fever = B.feverDuration;
+        this.feverCount++;
+      }
+      this.awardCoins(B.answerCoins);
       this.onEvent("correct", points);
       if (this.score >= B.clearScore) {
         this.state = "cleared";

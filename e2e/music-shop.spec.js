@@ -35,11 +35,11 @@ test('背景音樂循環、靜音、聽力、跟拍與設定保存',async({page}
   await tap('.back-button');await active(1);
 });
 test('凡凡購買、選用、重開、跑步和金幣扣款',async({page})=>{
-  test.skip(!hasFanfan,'需要本機私人模型');
+  test.skip(!hasFanfan,'需要凡凡模型與縮圖');
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{if(!localStorage.getItem('melo-run.player.v1'))
-    localStorage.setItem('melo-run.player.v1',JSON.stringify({version:1,coins:60,settings:{sound:false}}));});
+    localStorage.setItem('melo-run.player.v1',JSON.stringify({version:1,coins:300,settings:{sound:false}}));});
   await page.goto('/');
   await expect(page.locator('#start')).toBeEnabled({timeout:30000});
   await page.locator('[data-page=collection]').click();

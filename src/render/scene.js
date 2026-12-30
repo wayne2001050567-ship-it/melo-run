@@ -1,3 +1,5 @@
+import { Backline } from "./instrument.js";
+import { FeverTrail } from "./fever.js";
 import * as T from "three";
 import { createCharacter } from "./character.js";
 import { createMap } from "./map.js";
@@ -20,6 +22,9 @@ export class World {
     container.append(this.renderer.domElement);
     this.theme=themePalette();
     this.scene = new T.Scene();
+    this.gear = new Backline();
+    this.trail = new FeverTrail();
+    this.scene.add(this.gear.root, this.trail);
     this.scene.background = new T.Color(map.palette.sky);
     this.scene.fog = new T.Fog(map.palette.sky, 25, 105);
     this.camera = new T.PerspectiveCamera(53, 1, 0.1, 150);
@@ -168,6 +173,8 @@ export class World {
     this.character.root.scale.setScalar(1);
     this.character.root.position.set(0, 0, 0);
     this.character.animate(0, false, dt, 1);
+    this.trail.visible = false;
+    this.gear.pose(this.character, this.characterDefinition.id, true);
     if(this.map)this.map.root.visible = false;
     this.gates.visible = false;
     this.pickup.visible = false;
@@ -300,6 +307,8 @@ export class World {
     this.map.update(this.distance, this.camera, this.characterDefinition.id);
     this.character.root.position.x = game.state==='countdown'?0:(game.x ?? 1) * 2.3 - 2.3;
     this.character.animate(game.elapsed || 0, active, dt, game.speed || 1);
+    this.gear.pose(this.character, this.characterDefinition.id, false);
+    this.trail.update(game, this.character.root, this.sun, this.activeEnvironment.sun);
     this.gates.position.z = -24 * (1 - (game.progress || 0));
     const p = game.pickup;
     Object.values(this.pickupIcons).forEach((icon) => (icon.visible = false));

@@ -170,3 +170,59 @@ test("配樂隨跑速分層、暫停續播、沙漏、結算與逐題回顧",asy
  expect(await page.evaluate(()=>window.testGame.audio.resultBus)).toBeNull();
  expect(errors).toEqual([]);
 });
+
+test('樂器試背、跨角色裝備、Fever 加倍與暫停', async ({page})=>{
+  test.setTimeout(200000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/assets/index-*.js',r=>r.fulfill({contentType:'text/javascript',body:harness}));
+  await page.addInitScript(()=>{
+    if(!localStorage.getItem('melo-run.player.v1'))
+      localStorage.setItem('melo-run.player.v1',JSON.stringify({version:1,coins:400,unlockedCharacters:['melo','mengmeng','fanfan']}));
+  });
+  await page.goto('/');
+  await expect(page.locator('#start')).toBeEnabled({timeout:30000});
+  const open=async()=>{
+    await page.locator('[data-page=collection]').click();
+    await page.locator('[data-shop=gear]').click();
+  };
+  await open();
+  await page.locator('[data-try=electric]').click();
+  await expect.poll(()=>page.evaluate(()=>window.testGame.world.gear.id)).toBe('electric');
+  await page.screenshot({path:'reports/gear-melo.png'});
+  await page.locator('[data-page=home]').first().click();
+  expect(await page.evaluate(()=>window.testGame.world.gear.id)).toBeNull();
+  await open();
+  await page.locator('[data-try=bass]').click();
+  await page.locator('[data-wear=bass]').click();
+  for(const hero of ['mengmeng','fanfan']){
+    const pick=page.locator('[data-character='+hero+']');
+    if(!await pick.count())continue;
+    await pick.first().click();
+    await expect(page.locator('.lobby-preview')).toHaveAttribute('aria-busy','false',{timeout:30000});
+    await page.screenshot({path:'reports/gear-'+hero+'.png'});
+  }
+  await page.reload();
+  await expect(page.locator('#start')).toBeEnabled({timeout:30000});
+  await expect(page.locator('#lobby-coins')).toHaveText('150');
+  await expect(page.locator('#character-description')).toContainText('已裝備');
+  await page.locator('#start').click();
+  await expect(page.locator('#note')).toBeVisible({timeout:50000});
+  await page.evaluate(()=>{
+    const a=window.testGame,r=a.runner;
+    r.correct=r.combo=9;r.pickup=null;
+    r.x=r.lane=r.question.options.indexOf(r.question.answer);
+    r.answer();r.x=r.lane=1;r.pickup=null;
+    r.onEvent=(type,data)=>{a.event(type,data);if(type==='question'){r.lane=r.x=r.question.options.indexOf(r.question.answer);}};
+  });
+  await expect(page.locator('.fever-meter')).toContainText('FEVER TIME');
+  await expect.poll(()=>page.evaluate(()=>!!window.testGame.music.lead.source)).toBe(true);
+  await page.screenshot({path:'reports/gear-fever.png'});
+  await page.locator('#pause').click();
+  expect(await page.evaluate(()=>!!window.testGame.music.lead.source)).toBe(false);
+  await page.locator('#resume').click();
+  await expect.poll(()=>page.evaluate(()=>!!window.testGame.music.lead.source)).toBe(true);
+  await page.evaluate(()=>{window.testGame.runner.fever=.01;});
+  await expect.poll(()=>page.evaluate(()=>!!window.testGame.music.lead.source)).toBe(false);
+  expect(errors).toEqual([]);
+});

@@ -45,7 +45,7 @@ export function runResults(game) {
     <div class="take-stats">
       ${stat("答對題數",r.correct)}${stat("獲得金幣","+"+r.coins)}
       ${game.settings.music?stat("最高 BPM",game.peakBpm):stat("跑步時間",Math.floor(r.elapsed)+" 秒")}
-    </div>${review}
+    </div>${r.feverCount ? `<p class="fever-total">♫ Fever × ${r.feverCount}　金幣含額外獎勵 +${r.feverBonus}</p>` : ""}${review}
     <div class="take-actions"><button class="primary" id="again">再跑一次</button>
       <button class="text-button" id="home">返回首頁</button></div>`);
   find("#again").onclick=()=>game.start();

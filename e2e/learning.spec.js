@@ -8,7 +8,7 @@ test("3D 夜巷五題、解說、舊存檔和商店", async ({page}) => {
   window.pops=0;
   const start=OscillatorNode.prototype.start;
   OscillatorNode.prototype.start=function(...args){window.pops++;return start.apply(this,args);};
-  if(!localStorage.getItem("melo-run.player.v1")) localStorage.setItem("melo-run.player.v1",JSON.stringify({version:1,coins:60,records:{"classic:C":7100}}));
+  if(!localStorage.getItem("melo-run.player.v1")) localStorage.setItem("melo-run.player.v1",JSON.stringify({version:1,coins:300,records:{"classic:C":7100}}));
  });
  await page.goto("/");
  await expect(page.locator("#start")).toBeEnabled({timeout:30000});

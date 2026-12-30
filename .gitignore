@@ -7,7 +7,3 @@ playwright-report/
 # Keep private source models and local acceptance reports off the public repository.
 assets/models/original/
 reports/
-
-# Private character supplied for the owner preview.
-public/models/fanfan.glb
-public/models/fanfan.webp

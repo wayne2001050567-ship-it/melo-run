@@ -4,13 +4,14 @@ import { World } from "../render/scene.js";
 import { PlayerStore } from "../storage/player.js";
 import { KEYS, pretty } from "../theory/note-degree.js";
 import {
-  CHARACTERS,
+  BALANCE, CHARACTERS,
   MAPS,
   DEFAULT_MAP_ID,
 } from "../data/config.js";
 import { bindInput } from "../engine/input.js";
 import { StartCountdown } from "./countdown.js";
 import { Music, quietQuestion } from "./music.js";
+import solo from "../audio/fever.mp3?inline";
 import percussion from "../audio/overdrive.mp3?inline";
 import track from "../audio/night-groove.mp3?inline";
 import { AudioFeedback } from "./audio.js";
@@ -42,7 +43,7 @@ export class Game {
       return;
     }
     this.audio.enabled = this.settings.sound;
-    this.music = new Music(this.audio, this.settings, track, () => this.lobby?.refreshMusic(), percussion);
+    this.music = new Music(this.audio, this.settings, track, () => this.lobby?.refreshMusic(), percussion, solo);
     this.runner.onEvent = (type, data) => this.event(type, data);
     bindInput(root.querySelector("#world"), this.runner);
     this.lobby = new Lobby(this);
@@ -124,6 +125,7 @@ export class Game {
     const resume=this.panel.querySelector('#continue-countdown');if(resume)resume.onclick=()=>{this.audio.unlock();this.startSuspended=false;this.countdown?.resume();this.drawCountdown();};
   }
   beginRun() {
+    this.hud.classList.remove("fever-active");
     this.audio.enabled = this.settings.sound;
     this.audio.unlock();
     this.runId =
@@ -141,7 +143,7 @@ export class Game {
     this.panel.innerHTML = "";
     this.panel.className = "";
     this.hud.hidden = false;
-    this.hud.innerHTML = `<div class="hud-top"><div class="score-box"><small>分數</small><strong id="score">0</strong><span id="score-gain" aria-hidden="true"></span></div><button id="pause" aria-label="暫停"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button><div class="hud-tools"><div class="hud-coins">● <span id="coins">0</span></div><div id="effects" aria-label="生效中的道具"></div></div></div><div class="hud-sub"><span id="best"></span><span id="combo"></span><span id="speed"></span></div><section class="question"><div id="key"></div><strong id="note"></strong><small>跑向對應級數</small><div class="timer"><i id="timer"></i></div></section><div class="sr-only" id="gate-options" aria-label="左、中、右答案門"></div><div class="swipe-hint">← 左右滑動換道 →</div>`;
+    this.hud.innerHTML = `<div class="hud-top"><div class="score-box"><small>分數</small><strong id="score">0</strong><span id="score-gain" aria-hidden="true"></span></div><button id="pause" aria-label="暫停"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button><div class="hud-tools"><div class="hud-coins">● <span id="coins">0</span></div><div id="effects" aria-label="生效中的道具"></div></div></div><div class="hud-sub"><span id="best"></span><span id="combo"></span><span id="speed"></span></div><section class="question"><div id="key"></div><strong id="note"></strong><small>跑向對應級數</small><div class="timer"><i id="timer"></i></div></section><div class="sr-only" id="gate-options" aria-label="左、中、右答案門"></div><div class="swipe-hint">← 左右滑動換道 →</div><div class="fever-meter" hidden><b></b><i></i></div>`;
     this.hud.querySelector("#pause").onclick = () => this.runner.pause();
     this.drawHud();
   }
@@ -156,7 +158,15 @@ export class Game {
     this.hud.querySelector(".swipe-hint").classList.toggle("hint-hidden", r.elapsed >= 5);
     set("best", `目標 10,000 · 最高 ${Math.max(this.best(), r.score)}`);
     set("combo", `${r.combo} 連擊`);
-    const bpm = this.music.setSpeed(r.speed);
+    const fever = r.fever > 0;
+    const meter = this.hud.querySelector(".fever-meter");
+    meter.hidden = !fever && r.elapsed < 5;
+    this.hud.classList.toggle("fever-active",fever);
+    meter.firstChild.textContent = fever
+      ? `♫ FEVER TIME　金幣 ×2　${Math.ceil(r.fever)}s`
+      : `FEVER　${r.combo % BALANCE.feverEvery} / ${BALANCE.feverEvery}`;
+    meter.lastChild.style.transform = `scaleX(${fever ? r.fever / BALANCE.feverDuration : (r.combo % BALANCE.feverEvery) / BALANCE.feverEvery})`;
+    const bpm = this.music.setSpeed(r.speed, fever);
     this.peakBpm = Math.max(this.peakBpm,bpm);
     set("speed", r.speed.toFixed(1) + "×" + (this.settings.music ? " · " + bpm + " BPM" : " 速度"));
     set("key", `${pretty(q.key)} 大調`);

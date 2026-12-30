@@ -62,11 +62,11 @@ test("等待確認、途中暫停、答錯繼續、五題只結算一次，原�
   g.start();assert.equal(g.course,null);assert.equal(g.question.type,"note-degree");
 });
 test("萌萌只扣款一次，存檔失敗時退回金幣",()=>{
-  const s=store();assert(s.buy("mengmeng"));assert.equal(s.data.coins,0);
+  const s=store();s.data.coins=300;assert(s.buy("mengmeng"));assert.equal(s.data.coins,0);
   assert(!s.buy("mengmeng"));assert.equal(s.load().character,"mysteryStudent");
   assert(s.load().unlockedCharacters.includes("mengmeng"));
-  const broken=store();broken.storage.setItem=()=>{throw Error()};
-  assert(!broken.buy("mengmeng"));assert.equal(broken.data.coins,60);
+  const broken=store();broken.data.coins=300;broken.storage.setItem=()=>{throw Error()};
+  assert(!broken.buy("mengmeng"));assert.equal(broken.data.coins,300);
   assert(!broken.data.unlockedCharacters.includes("mengmeng"));
 });
 test("節拍邊界、漏拍與切換至下一題",()=>{
@@ -123,13 +123,13 @@ test("線上排行榜重算答案、拒收無效資料、保留最高分、隱�
 });
 
 import {quietQuestion} from "../src/ui/music.js";
-test("凡凡與萌萌各售六十枚，保留存檔且不可重複購買",()=>{
+test("凡凡與萌萌各售三百枚，保留存檔且不可重複購買",()=>{
   const s=store();
-  s.data.coins=59;
+  s.data.coins=299;
   assert.equal(s.buy("fanfan"),false);
-  s.data.coins=120;
+  s.data.coins=600;
   assert(s.buy("fanfan"));
-  assert.equal(s.data.coins,60);
+  assert.equal(s.data.coins,300);
   assert.equal(s.buy("fanfan"),false);
   assert(s.buy("mengmeng"));
   assert.deepEqual(s.load().unlockedCharacters,["melo","fanfan","mengmeng"]);
@@ -154,4 +154,48 @@ test("聽力、節奏與混合題中的聲音題不播放背景音樂",()=>{
     for(const q of deck(id))assert.equal(quietQuestion(q),["聽力","節奏"].includes(topic));
   }
   for(const q of challenge(25))if(q.audio||q.bpm)assert(quietQuestion(q));
+});
+
+test("舊角色免補差額，樂器可試用後購買、切換與卸下，存檔錯誤時回復",()=>{
+  const s=store();
+  s.storage.raw=JSON.stringify({version:1,coins:400,unlockedCharacters:["mengmeng","fanfan"],character:"fanfan"});
+  s.data=s.load();
+  assert.equal(s.data.character,"fanfan");
+  assert(!s.buy("mengmeng"));
+  assert(!s.equip("bass"));
+  assert(s.buyInstrument("bass"));
+  assert.equal(s.load().instrument,"bass");
+  assert(!s.buyInstrument("bass"));
+  assert(!s.buyInstrument("electric"));
+  assert.equal(s.load().coins,150);
+  const save=s.storage.setItem;
+  s.storage.setItem=()=>{throw Error()};
+  assert(!s.buyInstrument("acoustic"));
+  assert.equal(s.data.coins,150);
+  assert.equal(s.data.instrument,"bass");
+  assert(!s.equip(null));
+  assert.deepEqual(s.data.unlockedInstruments,["bass"]);
+  s.storage.setItem=save;
+  assert(s.buyInstrument("acoustic"));
+  assert.equal(s.load().coins,0);
+  assert(s.equip("bass"));
+  assert(s.equip(null));
+  assert.equal(s.load().instrument,null);
+  assert.deepEqual(s.load().unlockedInstruments,["acoustic","bass"]);
+});
+test("每十連擊觸發 Fever，含第十題與拾取，暫停凍結，時間到復原",()=>{
+  const g=new Game();
+  g.start();
+  function answer(){g.x=g.lane=g.question.options.indexOf(g.question.answer);g.answer();}
+  for(let i=0;i<9;i++)answer();
+  assert.equal(g.fever,0);
+  assert.equal(g.coins,45);
+  answer();assert.equal(g.fever,10);assert.equal(g.coins,55);
+  g.collect("coin");assert.equal(g.feverBonus,6);assert.equal(g.coins,57);
+  g.pause();g.update(.2);assert.equal(g.fever,10);g.resume();
+  g.fever=.1;g.pickup=null;g.update(.2);assert.equal(g.fever,0);
+  g.collect("coin");assert.equal(g.coins,58);
+  for(let i=0;i<10;i++)answer();
+  assert.equal(g.feverCount,2);assert.equal(g.score,2000);
+  g.start();assert.equal(g.fever,0);assert.equal(g.feverBonus,0);
 });

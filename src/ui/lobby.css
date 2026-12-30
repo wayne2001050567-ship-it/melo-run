@@ -177,3 +177,24 @@ html, body, #app { height: 100%; height: 100dvh; background: var(--color-bg); }
   #music-switch {min-width:44px}
   .lobby-header {gap:4px}
 }
+
+.shop-tabs { margin:0 auto 5px; border:1px solid #d9a54d44; }
+.shop-tabs button { min-height:42px; font-size:14px; }
+.lobby-shell .shop-tabs .active { color:#342219; background:#e5b35c; font-weight:bold; }
+.gear-shop { text-align:center; }
+.gear-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 12px; }
+.gear-cards button { background:var(--color-card); display:grid; justify-items:center; gap:4px; padding:8px 1px 12px; border:1px solid #d9a54d36; border-radius:16px; }
+.gear-cards button[aria-pressed=true] { background:linear-gradient(#815636,#503322); border-color:#f5c673; }
+.gear-cards svg { width:66px; height:55px; }
+.gear-cards b { color:var(--color-text); font-size:13px; }
+.gear-cards small,.gear-shop p { font-size:12px; color:#f1c17a; }
+.gear-shop .primary { margin:0; width:100%; }
+.gear-shop .primary:disabled { color:var(--color-muted); background:var(--color-card); }
+.gear-shop p { color:var(--color-muted); margin:10px 0; }
+.lobby-collection:has(.gear-shop) .character-info .lobby-kicker { display:none; }
+.lobby-collection:has(.gear-shop) #character-name { font-size:20px; margin:0 0 4px; }
+@media(max-height:740px) {
+ .lobby-collection:has(.gear-shop) :is(.character-stage,.spotlight) { min-height:138px; height:25dvh; }
+ .lobby-collection:has(.gear-shop) .character-dots { height:30px; }
+ .gear-cards svg { height:38px; }
+}

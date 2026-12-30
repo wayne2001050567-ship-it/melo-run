@@ -1,4 +1,4 @@
-import { BALANCE, CHARACTERS } from "../data/config.js";
+import { BALANCE, CHARACTERS, INSTRUMENTS } from "../data/config.js";
 const KEY = "melo-run.player.v1";
 export const freshPlayer = () => ({
   version: 1,
@@ -7,6 +7,8 @@ export const freshPlayer = () => ({
   keyRecords: {},
   modeRecords: { items: 0, classic: 0 },
   unlockedCharacters: ["melo"],
+  unlockedInstruments: [],
+  instrument: null,
   unlockedMaps: ["studioStreet"],
   character: "melo",
   map: "studioStreet",
@@ -32,9 +34,13 @@ export class PlayerStore {
         return freshPlayer();
       }
       const base = freshPlayer();
+      const unlockedInstruments = Object.keys(INSTRUMENTS).filter(id =>
+        Array.isArray(raw.unlockedInstruments) && raw.unlockedInstruments.includes(id));
       return {
         ...base,
         ...raw,
+        unlockedInstruments,
+        instrument: unlockedInstruments.includes(raw.instrument) ? raw.instrument : null,
         coins: Math.max(0, Number(raw.coins) || 0),
         settings: { ...base.settings, ...raw.settings, music: raw.settings?.music ?? raw.settings?.sound ?? true },
         records: raw.records || {},
@@ -75,15 +81,33 @@ export class PlayerStore {
     return this.keyBest(key) >= BALANCE.clearScore;
   }
   buy(id) {
-    const cost = CHARACTERS[id]?.price;
+    return this.purchase(id, CHARACTERS, this.data.unlockedCharacters);
+  }
+  buyInstrument(id) {
+    return this.purchase(id, INSTRUMENTS, this.data.unlockedInstruments, true);
+  }
+  equip(id) {
     const p = this.data;
-    if (!cost || p.unlockedCharacters.includes(id) || p.coins < cost) return false;
+    if (id !== null && !p.unlockedInstruments.includes(id)) return false;
+    const old = p.instrument;
+    p.instrument = id;
+    this.save();
+    if (this.error) p.instrument = old;
+    return !this.error;
+  }
+  purchase(id, catalog, owned, wear = false) {
+    const cost = catalog[id]?.price;
+    const p = this.data;
+    if (!cost || owned.includes(id) || p.coins < cost) return false;
     p.coins -= cost;
-    p.unlockedCharacters.push(id);
+    owned.push(id);
+    const old = p.instrument;
+    if (wear) p.instrument = id;
     this.save();
     if (!this.error) return true;
     p.coins += cost;
-    p.unlockedCharacters.pop();
+    owned.pop();
+    p.instrument = old;
     return false;
   }
   finishLesson(run) {

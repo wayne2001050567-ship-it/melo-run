@@ -12,7 +12,8 @@ export function arrangement(speed) {
 // Each channel holds a separate 4-bar part, aligned to the downbeat of the
 // original 24-bar track. Both follow the main playhead across pause and seek.
 export class Percussion {
-  constructor(track) {
+  constructor(track, length=8) {
+    this.length=length;
     this.track=track;
   }
   prepare(ctx) {
@@ -35,7 +36,7 @@ export class Percussion {
   follow(ctx, position, pace, volume, media) {
     if (!ctx || !this.buffer || !volume) return this.stop();
     const now=ctx.currentTime;
-    const length=Math.min(8,this.buffer.duration);
+    const length=Math.min(this.length,this.buffer.duration);
     const phase=position%length;
     if(this.source && media) {
       const drift=Math.abs((this.phase+(now-this.time)*this.rate)%length-phase);
