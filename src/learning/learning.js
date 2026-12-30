@@ -1,3 +1,4 @@
+import { lessonResults } from "../ui/results.js";
 import { topics, lessons } from "./catalog.js";
 import { makeCourse, saveAnswer, confirmLane, loadQuestion, stars } from "./run.js";
 import { quietQuestion } from "../ui/music.js";
@@ -195,19 +196,16 @@ export class Learning {
   }
   finish() {
     const g = this.g, r = g.runner, {id, items} = r.course;
+    const previous=this.player.lessonBests[id] || 0;
     if (!g.store.finishLesson(r)) return;
-    g.music.setLevel(.31);
+    g.music.setLevel(.16);
     const normal = typeof id === "number";
     const next = normal && r.correct >= 3 && id < lessons.length-1;
-    const find = this.overlay(`<span class="eyebrow">${label(id)}</span>
-      <h2>${r.correct} / ${items.length} 題正確</h2>
-      <b>${normal ? marks(stars(r.correct)) : r.score + " 分"}　·　金幣 +${r.coins}</b>
-      ${normal && r.correct < 3 ? "<p>答對三題就過關，先複習錯題吧。</p>" : ""}
-      ${g.store.error ? "<p>這次進度無法存入裝置。</p>" : ""}
-      ${id === "mix" ? submitButton() : ""}
+    const find = lessonResults(g,label(id),previous,`
+      ${id !== "review" ? '<button class="'+(next?'secondary':'primary')+'" id="retry">再試一次</button>' : ""}
       ${next ? '<button class="primary" id="continue">下一關 · ' + lessons[id+1].title + '</button>' : ""}
       ${this.player.mistakes.length ? '<button class="secondary" id="review">複習錯題（' + this.player.mistakes.length + '）</button>' : ""}
-      ${id !== "review" ? '<button class="secondary" id="retry">再試一次</button>' : ""}
+      ${id === "mix" ? submitButton() : ""}
       <button class="text-button" id="back-map">回到學習闖關</button>`);
     if (next) find("#continue").onclick = () => this.open(id + 1);
     if (find("#retry")) find("#retry").onclick = () => this.start(id);

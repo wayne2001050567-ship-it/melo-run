@@ -1,3 +1,4 @@
+import { runResults } from "./results.js";
 import { Game as Runner } from "../engine/game.js";
 import { World } from "../render/scene.js";
 import { PlayerStore } from "../storage/player.js";
@@ -10,6 +11,7 @@ import {
 import { bindInput } from "../engine/input.js";
 import { StartCountdown } from "./countdown.js";
 import { Music, quietQuestion } from "./music.js";
+import percussion from "../audio/overdrive.mp3?inline";
 import track from "../audio/night-groove.mp3?inline";
 import { AudioFeedback } from "./audio.js";
 import { Lobby } from "./lobby.js";
@@ -40,7 +42,7 @@ export class Game {
       return;
     }
     this.audio.enabled = this.settings.sound;
-    this.music = new Music(this.audio, this.settings, track, () => this.lobby?.refreshMusic());
+    this.music = new Music(this.audio, this.settings, track, () => this.lobby?.refreshMusic(), percussion);
     this.runner.onEvent = (type, data) => this.event(type, data);
     bindInput(root.querySelector("#world"), this.runner);
     this.lobby = new Lobby(this);
@@ -67,7 +69,7 @@ export class Game {
       this.runner.update(dt);
       if (this.screen === "lesson") this.learning.refresh();
       // The stationary night scene only needs one frame behind a modal.
-      const frozen = this.screen === "pause" || this.screen === "lesson-result" ||
+      const frozen = this.screen === "cleared" || this.screen === "over" || this.screen === "pause" || this.screen === "lesson-result" ||
         (this.screen === "countdown" && this.countdown);
       const key = frozen ? [this.screen, innerWidth, innerHeight, this.world.map?.status,
         this.world.map?.metrics?.guest?.status].join(":") : null;
@@ -100,6 +102,8 @@ export class Game {
   home() { this.lobby.show('home'); }
   async start(course = null) {
     if(this.pendingStart||this.world.character.status==='loading'||this.lobby.switching)return;
+    this.audio.stopResult();
+    this.music.setSpeed(1);
     this.pendingCourse = course;
     this.music.setLevel(course && quietQuestion(course.items[0]) ? 0 : .38);
     this.root.classList.remove("lobby-open");
@@ -126,6 +130,8 @@ export class Game {
       globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     this.runKeys = [...this.keys()];
     this.runMode = this.settings.mode;
+    this.peakBpm = 120;
+    this.previousBest = this.best();
     const course = this.pendingCourse;
     this.pendingCourse = null;
     this.runner.start({ keys: this.runKeys, mode: this.runMode, course });
@@ -150,7 +156,9 @@ export class Game {
     this.hud.querySelector(".swipe-hint").classList.toggle("hint-hidden", r.elapsed >= 5);
     set("best", `目標 10,000 · 最高 ${Math.max(this.best(), r.score)}`);
     set("combo", `${r.combo} 連擊`);
-    set("speed", `${r.speed.toFixed(1)}× 速度`);
+    const bpm = this.music.setSpeed(r.speed);
+    this.peakBpm = Math.max(this.peakBpm,bpm);
+    set("speed", r.speed.toFixed(1) + "×" + (this.settings.music ? " · " + bpm + " BPM" : " 速度"));
     set("key", `${pretty(q.key)} 大調`);
     set("note", pretty(q.note));
     set("gate-options", q.options.join(","));
@@ -180,9 +188,12 @@ export class Game {
       this.music.setLevel(0);
     }
     if (type === "resume" && !this.runner.course) this.music.setLevel(.38);
-    if (type === "over" || type === "cleared") this.music.setLevel(.24);
+    if (type === "over" || type === "cleared") {
+      this.music.setSpeed(1);
+      this.music.setLevel(.16);
+    }
     if (type === "resume" && this.runner.course) return this.learning.draw();
-    if (["correct", "pickup", "cleared", "over"].includes(type)) this.audio.play(type);
+    if (["correct", "pickup"].includes(type)) this.audio.play(type);
     if (type === "correct") {
       const gain = this.hud.querySelector("#score-gain");
       if (gain) gain.textContent = `+${data}`;
@@ -244,11 +255,7 @@ export class Game {
   results() {
     this.screen = this.runner.state === "cleared" ? "cleared" : "over";
     this.hud.hidden = true;
-    const r = this.runner,
-      q = r.lastError, cleared = r.state === "cleared";
-    this.panel.className = "overlay";
-    this.panel.innerHTML = `<section class="card result-card"><span class="eyebrow">A LITTLE BETTER, EVERY RUN</span><h2>${cleared ? "挑戰通關！" : "每一步，都是進步。"}</h2><div class="result-score"><small>本次分數</small><strong>${r.score.toLocaleString()}</strong></div><div class="result-stats"><div><small>答對題數</small><b>${r.correct}</b></div><div><small>獲得金幣</small><b>● ${r.coins}</b></div><div><small>最高紀錄</small><b>${this.best()}</b></div></div>${cleared ? '<div class="review"><strong>達成 10,000 分！</strong><p>通關紀錄已儲存，繼續挑戰其他調性吧。</p></div>' : `<div class="review"><small>最後一題 · ${pretty(q.key)} 大調</small><strong>${pretty(q.note)} → ${q.answer} 級</strong><p>你的答案：${q.selected ?? "換道中，未進入答案門"}</p></div>`}<button class="primary" id="again">再跑一次 ↗</button><button class="text-button" id="home">返回首頁</button>${this.store.error ? '<p class="save-warning">本機儲存失敗，本局紀錄尚未保存。</p>' : ""}</section>`;
-    this.panel.querySelector("#again").onclick = () => this.start();
-    this.panel.querySelector("#home").onclick = () => this.home();
+    this.root.dataset.screen = this.screen;
+    runResults(this);
   }
 }

@@ -66,7 +66,7 @@ export class Lobby {
        <button id="${id}" class="sound-toggle" aria-pressed="${active}" aria-label="切換${title}">${active?'開啟':'關閉'}</button></section>`;
    };
    return `${this.title('設定','用喜歡的節奏，開始遊戲。')}<div class="lobby-page-content">
-     ${row("music","背景音樂","夜巷小跑 · 120 BPM")}
+     ${row("music","背景音樂","夜巷小跑 · 隨跑速變化")}
      ${row("sound","遊戲音效","答題與道具的聲音回饋")}
      <div class="audio-tests">
        <button id="alternate-audio">換個方式播放</button>
@@ -78,6 +78,8 @@ export class Lobby {
  show(page='home',{preserve=false}={}){
   const g=this.game,scroll=preserve?g.panel.scrollTop:0;
   g.learning.sound.stop();
+  g.audio.stopResult();
+  g.music.setSpeed(1);
   g.music.setLevel(page==="guide" && [1,2].includes(g.learning.topic) ? 0 : .31);
   g.pendingCourse=null;
   g.pendingStart=null;g.countdown=null;g.startSuspended=false;

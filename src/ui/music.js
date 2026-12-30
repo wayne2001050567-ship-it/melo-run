@@ -1,3 +1,4 @@
+import {arrangement, Percussion} from "./pace.js";
 export function quietQuestion(q) {
   return !!(q?.audio || q?.bpm || (q?.id >= 6 && q.id <= 8));
 }
@@ -5,7 +6,9 @@ export function quietQuestion(q) {
 // The MP3 travels inside the game bundle so private previews never need
 // another authenticated request or a media range request to play it.
 export class Music {
-  constructor(audio, settings, track, update) {
+  constructor(audio, settings, track, update, percussion) {
+    this.pace = arrangement(1);
+    this.band = new Percussion(percussion);
     Object.assign(this, {audio, settings, track, update, level:.31, offset:0, hidden:document.hidden});
     this.mediaMode = settings.musicPlayer === "media";
     const gesture = e => {
@@ -34,6 +37,26 @@ export class Music {
     return this.wanted && (this.mediaMode ? !!this.media && !this.media.paused && this.media.readyState>=2 :
       !!this.source && this.audio.context?.state === 'running');
   }
+  position() {
+    if(this.mediaMode && this.media) return this.media.currentTime;
+    if(!this.source) return this.offset;
+    return (this.offset + (this.source.context.currentTime-this.started)*this.pace.rate) % this.source.loopEnd;
+  }
+  setSpeed(speed) {
+    const pace=arrangement(speed);
+    if(this.source && pace.rate!==this.pace.rate) {
+      this.offset=this.position();
+      this.started=this.source.context.currentTime;
+      this.source.playbackRate.setValueAtTime(pace.rate,this.started);
+    }
+    if(this.mediaMode && this.media && this.media.playbackRate!==pace.rate)
+      this.media.playbackRate=pace.rate;
+    this.pace=pace;
+    if(speed===1 && !pace.shaker)this.band.stop();
+    if(this.playing && (pace.shaker || this.band.source))
+      this.band.follow(this.audio.context,this.position(),pace,this.level*1.5,this.mediaMode);
+    return pace.bpm;
+  }
   setLevel(value) {
     this.level = value;
     this.sync();
@@ -52,10 +75,10 @@ export class Music {
     this.sync();
   }
   stop() {
+    this.band.stop();
     clearTimeout(this.check);
     if (this.source) {
-      const now = this.source.context.currentTime;
-      this.offset = (this.offset + now - this.started) % this.source.loopEnd;
+      this.offset = this.position();
       this.source.stop();
       this.source.disconnect();
       this.source = null;
@@ -79,6 +102,7 @@ export class Music {
       for (const event of ['playing','pause','error']) this.media.addEventListener(event,this.update);
     }
     try {
+      this.media.playbackRate = this.pace.rate;
       this.media.volume = Math.min(1, this.level * 1.5);
       if (this.media.paused && !this.blocked) {
         if (this.media.readyState) this.media.currentTime = this.offset;
@@ -110,6 +134,7 @@ export class Music {
     if (!this.wanted) return this.stop();
     const ctx = this.audio.context;
     if (!ctx) this.mediaMode = true;
+    this.band.prepare(ctx);
     if (this.mediaMode) return this.playMedia();
     if (ctx !== this.ctx) {
       this.stop();
@@ -126,6 +151,7 @@ export class Music {
         const source = this.source = ctx.createBufferSource();
         source.buffer = this.buffer;
         source.loop = true;
+        source.playbackRate.value = this.pace.rate;
         source.loopEnd = Math.min(48, this.buffer.duration);
         source.connect(this.gain);
         this.gain.gain.cancelScheduledValues(now);

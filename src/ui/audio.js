@@ -20,6 +20,37 @@ export class AudioFeedback {
       if (this.context.state !== "running") this.context.resume().catch(() => {});
     } catch { /* Music has its own media element fallback. */ }
   }
+  stopResult() {
+    this.resultBus?.disconnect();
+    this.resultBus = null;
+  }
+  result(kind) {
+    this.stopResult();
+    if (!this.enabled) return;
+    this.unlock();
+    const ctx=this.context;
+    if (!ctx) return;
+    const bus=this.resultBus=ctx.createGain();
+    bus.connect(ctx.destination);
+    const start=ctx.currentTime+.06;
+    // Rounded low landing, or bright layered bell strikes with a short shimmer.
+    const retry=kind==="retry";
+    const hits=retry ? [[0,490,.15,.27],[.14,330,.12,.36]] :
+      [[0,660,.11,.3],[.13,880,.12,.34],[.27,1320,.13,.46]];
+    if(kind==="perfect" || kind==="best")hits.push([.44,1760,.11,.53],[.51,2640,.045,.31]);
+    for(const [delay,pitch,peak,duration] of hits) {
+      for(const partial of [1,2.01]){
+        const at=start+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
+        osc.frequency.setValueAtTime(pitch*partial,at);
+        if(retry)osc.frequency.exponentialRampToValueAtTime(.68*pitch*partial,at+duration);
+        gain.gain.setValueAtTime(0,at);
+        gain.gain.linearRampToValueAtTime(partial===1?peak:peak*.17,at+.008);
+        gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+        osc.connect(gain).connect(bus);
+        osc.start(at);osc.stop(at+duration);
+      }
+    }
+  }
   play(kind) {
     if (!this.enabled) return;
     this.unlock();
