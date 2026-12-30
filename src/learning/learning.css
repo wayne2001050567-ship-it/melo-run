@@ -62,3 +62,16 @@
 #pause { display:grid; place-items:center }
 .learn-overlay .secondary { font-size:16px }
 .learn-entry:active { border-color:var(--color-accent) }
+.learn-shop h2,.learn-shop h2 span { display:flex; align-items:center; justify-content:space-between; gap:6px }
+.learn-shop h2 span { font-size:14px; color:var(--color-accent) }
+.learn-shop h2 svg { width:18px; height:18px }
+.shop-offer { display:grid; grid-template-columns:27% 1fr; gap:14px; align-items:center }
+.shop-offer + .shop-offer { margin-top:18px; padding-top:18px; border-top:1px solid #d9a54d40 }
+.shop-offer img { width:100%; height:auto; aspect-ratio:4/5; object-fit:cover; border-radius:40px 40px 15px 15px; background:radial-gradient(at 50% 65%,#ad7546,#613721) }
+.shop-offer b { font-size:18px }
+.shop-offer p { margin:4px 0 9px; font-size:14px; line-height:1.5 }
+.shop-offer button.secondary { font-size:14px; padding:6px; min-height:44px; width:100%; margin:0; color:var(--color-accent); border:1px solid #d9a54d66 }
+.shop-offer button.secondary:disabled { color:var(--color-text); opacity:.77; border-color:transparent }
+.setting-row + .setting-row { margin-top:12px }
+.setting-row small,.setting-row .sound-toggle { font-size:14px }
+.setting-row .sound-toggle { min-height:44px }

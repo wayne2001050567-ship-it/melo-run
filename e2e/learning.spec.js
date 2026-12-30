@@ -35,7 +35,7 @@ test("3D 夜巷五題、解說、舊存檔和商店", async ({page}) => {
  await expect(page.locator(".learn-overlay")).toContainText("5 / 5");
  await page.locator("#back-map").click();
  await page.locator('[data-page="collection"]').click();
- await page.locator("[data-buy]").click();
+ await page.locator('[data-buy="mengmeng"]').click();
  await expect(page.locator("#character-name")).toHaveText("萌萌",{timeout:25000});
  await expect(page.locator(".lobby-preview")).toHaveAttribute("aria-busy","false",{timeout:30000});
  expect(await page.locator("canvas").evaluate(c=>c.meloCharacter.status)).toBe("ready");

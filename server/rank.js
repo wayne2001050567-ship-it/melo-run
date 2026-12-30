@@ -6,7 +6,7 @@ export function validateRun(data) {
   const {player, seed, hero, answers} = data;
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
       typeof player !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(player) ||
-      !["melo","mysteryStudent","mengmeng"].includes(hero) ||
+      !["melo","mysteryStudent","mengmeng","fanfan"].includes(hero) ||
       !Array.isArray(answers) || answers.length !== 12 ||
       answers.some(i => ![0,1,2].includes(i))) return null;
   const points = challenge(seed).reduce((sum, q, i) => sum + (q.options[answers[i]] === q.answer ? 100 : 0), 0);

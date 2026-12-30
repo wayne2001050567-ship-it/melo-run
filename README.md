@@ -309,3 +309,17 @@ Metal手機模擬另套用9 Mbps／80 ms網路條件，整頁至模型就緒約9
 ### 選用的線上榜
 
 GitHub Pages 的預設靜態版不需要後端，也不會上傳成績。要開啟線上榜，請在支援後端的同源環境以 server/schema.sql 建立 D1 資料表，將 GET 與 POST /api/rank 交給 server/rank.js 的 rank(request, db)，並於建置前設定 VITE_RANK_URL=/api/rank。受保護的預覽環境可用 VITE_PRIVATE_PREVIEW=1 關閉離線快取註冊。玩家完成綜合闖關且手動選擇送出後才會傳送裝置隨機代號、角色 ID、題組種子與選項。伺服器重算分數，依代號保留最佳，對外僅列出角色、六碼代號與成績。此為練習榜，未提供身分驗證或競賽防作弊。
+
+## 夜巷小跑與角色商店
+
+原創背景曲《夜巷小跑》採 120 BPM，48 秒循環。第一次觸控或按鍵後才啟動，與音效共用 Web Audio，兩個開關分別保存。聽力與節奏教學、對應題目、暫停和切換到背景時會停播，恢復後從原位置繼續。音樂檔與角色縮圖會納入靜態版離線快取。
+
+萌萌和凡凡各售 60 枚金幣。購買後自動選用。凡凡的真人造型只放在私人試玩版。公開原始碼不含其模型或縮圖，缺少資產的建置不會販售該角色。要重建私人版本，使用原本的 Meshy 站姿 GLB 和以下步驟。請勿將真人模型與縮圖加入公開的 Git 版本。
+
+```sh
+node scripts/prepare-fanfan.js /path/to/standing.glb
+node scripts/portrait.js fanfan
+npm run build
+```
+
+縮圖工具使用 Playwright 的 Chromium，也可指定 CHROMIUM_PATH。跑步與呼吸動畫由角色專用的骨架和蒙皮產生。需要測試購買、跑步和音樂時可執行 npx playwright test e2e/music-shop.spec.js。

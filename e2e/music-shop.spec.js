@@ -1,0 +1,70 @@
+import {test,expect} from '@playwright/test';
+import {existsSync} from 'node:fs';
+test.use({serviceWorkers:'block'});
+test.setTimeout(150000);
+const hasFanfan = ['glb','webp'].every(ext => existsSync(`public/models/fanfan.${ext}`));
+test('背景音樂循環、靜音、聽力、跟拍與設定保存',async({page})=>{
+  await page.addInitScript(()=>{
+    window.loops=0;
+    const start=AudioBufferSourceNode.prototype.start, stop=AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.start=function(...args){
+      start.apply(this,args);
+      if(this.loop && this.buffer.duration>47)window.loops++;
+    };
+    AudioBufferSourceNode.prototype.stop=function(...args){
+      stop.apply(this,args);
+      if(this.loop && this.buffer.duration>47)window.loops--;
+    };
+  });
+  const active=n=>expect.poll(()=>page.evaluate(()=>window.loops),{timeout:18000}).toBe(n);
+  const tap=sel=>page.locator(sel).click();
+  await page.goto('/');
+  await tap('[data-page=settings]');
+  await active(1);
+  await tap('#sound');await active(1);
+  await tap('#music');await active(0);
+  await page.reload();
+  await tap('[data-page=settings]');
+  await expect(page.locator('#music')).toHaveAttribute('aria-pressed','false');
+  await tap('#music');await active(1);
+  await tap('.back-button');await tap('.learn-entry');
+  await tap('[data-topic="1"]');await tap('[data-lesson="4"]');
+  await active(0);await tap('[data-demo="0"]');await active(0);
+  await tap('[data-page=academy]');await active(1);
+  await tap('[data-topic="2"]');await tap('[data-lesson="8"]');await active(0);
+  await tap('.back-button');await active(1);
+});
+test('凡凡購買、選用、重開、跑步和金幣扣款',async({page})=>{
+  test.skip(!hasFanfan,'需要本機私人模型');
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{if(!localStorage.getItem('melo-run.player.v1'))
+    localStorage.setItem('melo-run.player.v1',JSON.stringify({version:1,coins:60,settings:{sound:false}}));});
+  await page.goto('/');
+  await expect(page.locator('#start')).toBeEnabled({timeout:30000});
+  await page.locator('[data-page=collection]').click();
+  const buy=page.locator('[data-buy=fanfan]');
+  await buy.scrollIntoViewIfNeeded();
+  await expect.poll(()=>page.locator('.shop-offer img').evaluateAll(imgs=>imgs.filter(i=>i.naturalWidth>0).length)).toBe(2);
+  await page.screenshot({path:'reports/fanfan-shop.png'});
+  await buy.click();
+  await expect(page.locator('#character-name')).toHaveText('凡凡');
+  await expect(page.locator('.lobby-preview')).toHaveAttribute('aria-busy','false',{timeout:30000});
+  await expect(page.locator('[data-buy=mengmeng]')).toBeDisabled();
+  await expect(buy).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#start')).toBeEnabled({timeout:30000});
+  await expect(page.locator('#character-name')).toHaveText('凡凡');
+  await expect(page.locator('#lobby-coins')).toHaveText('0');
+  const model=()=>page.locator('canvas').evaluate(c=>c.meloCharacter);
+  const idle=await model();
+  expect(idle.status).toBe('ready');
+  expect(idle.activeAnimation).toBe('LobbyIdle');
+  await page.screenshot({path:'reports/fanfan-lobby.png'});
+  await page.locator('#start').click();
+  await expect(page.locator('#note')).toBeVisible({timeout:50000});
+  await expect.poll(async()=>(await model()).activeAnimation).toBe('Running');
+  await expect.poll(async()=>(await model()).animationTime).toBeGreaterThan(0);
+  await page.screenshot({path:'reports/fanfan-run.png'});
+  expect(errors).toEqual([]);
+});

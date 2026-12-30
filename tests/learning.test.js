@@ -121,3 +121,37 @@ test("線上排行榜重算答案、拒收無效資料、保留最高分、隱�
   assert.deepEqual(list,[{tag:player.slice(0,6).toUpperCase(),hero:"melo",points:1200}]);
   db.close();
 });
+
+import {quietQuestion} from "../src/ui/music.js";
+test("凡凡與萌萌各售六十枚，保留存檔且不可重複購買",()=>{
+  const s=store();
+  s.data.coins=59;
+  assert.equal(s.buy("fanfan"),false);
+  s.data.coins=120;
+  assert(s.buy("fanfan"));
+  assert.equal(s.data.coins,60);
+  assert.equal(s.buy("fanfan"),false);
+  assert(s.buy("mengmeng"));
+  assert.deepEqual(s.load().unlockedCharacters,["melo","fanfan","mengmeng"]);
+  assert.equal(s.load().coins,0);
+  assert.equal(s.load().records["items:C"],1000);
+  const seed=9;
+  const data={player:crypto.randomUUID(),seed,hero:"fanfan",answers:challenge(seed).map(q=>q.options.indexOf(q.answer))};
+  assert.equal(validateRun(data).points,1200);
+});
+test("舊存檔靜音偏好與背景音樂獨立保存",()=>{
+  const s=store();assert(s.data.settings.music);
+  s.storage.raw=JSON.stringify({version:1,settings:{sound:false}});
+  s.data=s.load();
+  assert.equal(s.data.settings.music,false);
+  s.data.settings.music=true;
+  s.save();
+  assert.equal(s.load().settings.music,true);
+  assert.equal(s.load().settings.sound,false);
+});
+test("聽力、節奏與混合題中的聲音題不播放背景音樂",()=>{
+  for(const {id,topic} of lessons){
+    for(const q of deck(id))assert.equal(quietQuestion(q),["聽力","節奏"].includes(topic));
+  }
+  for(const q of challenge(25))if(q.audio||q.bpm)assert(quietQuestion(q));
+});

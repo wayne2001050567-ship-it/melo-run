@@ -71,6 +71,20 @@ CHARACTERS.mengmeng = {
   rotationY: Math.PI,
   lobby: { rotationY: 0, poseAnimation: "Walking", tagline: "踩著拍子，漫步迷錄夜巷。" },
 };
+// Private builds bundle the character. Other builds must never sell a missing model.
+export const fanfanInstalled = typeof __FANFAN_INSTALLED__ === "undefined" || __FANFAN_INSTALLED__;
+if (fanfanInstalled) CHARACTERS.fanfan = {
+  id: "fanfan",
+  name: "凡凡",
+  price: 60,
+  factory: "gltf",
+  modelUrl: "./models/fanfan.glb",
+  animation: "Running",
+  height: 1.9,
+  runScale: 1.35,
+  rotationY: Math.PI,
+  lobby: { rotationY: 0, animation: "LobbyIdle", tagline: "放學了，跟著貝斯跑進夜巷！" },
+};
 export const MAPS = {
   studioStreet: {
     id: "studioStreet",

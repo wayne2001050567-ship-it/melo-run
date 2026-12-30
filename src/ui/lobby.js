@@ -13,6 +13,7 @@ const PATHS = {
  theory:'M6 4h14v17H6zM3 7h3M3 12h3M3 17h3M10 8h6M10 12h6M10 16h4',
  settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1zM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
  arrow:'m9 5 7 7-7 7', coin:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v10M9 9h5M10 15h5',
+ music:'M9 18V5l11-2v13M9 18a3 3 0 1 1-3-3h3M20 16a3 3 0 1 1-3-3h3M9 9l11-2',
  sound:'M4 9h4l5-4v14l-5-4H4zM17 8c3 2 3 6 0 8',
 };
 export const icon=(name)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${PATHS[name]}"/></svg>`;
@@ -44,17 +45,35 @@ export class Lobby {
  ranking(){const g=this.game,records=[...Object.values(g.store.data.records),...Object.values(g.store.data.modeRecords)].map(Number).filter(Number.isFinite);return `${this.title('個人紀錄','每一次進步，都值得記住。')}<div class="lobby-page-content"><section class="personal-record"><span class="record-note">♬</span><small>個人最高紀錄</small><strong>${Math.max(0,...records).toLocaleString()}</strong><span>PERSONAL BEST</span></section><div class="record-grid"><div><small>輕盈冒險</small><strong>${Number(g.store.data.modeRecords.items||0).toLocaleString()}</strong></div><div><small>純粹練習</small><strong>${Number(g.store.data.modeRecords.classic||0).toLocaleString()}</strong></div></div>${ranking(g.store.data)}</div>`;}
  collection(){return `${this.title('角色收藏',`${this.characters.length} 位夥伴，陪你跑出新紀錄。`)}${this.preview(true)}<div class="collection-list">${this.characters.map(d=>`<button data-character="${d.id}" aria-pressed="${d.id===this.current.id}"><span class="collection-symbol">${d.id==='melo'?'♬':'♪'}</span><span><b>${d.name}</b><small>${d.lobby?.tagline||''}</small></span><span class="selection-label">${d.id===this.current.id?'已選用':'選用'}</span></button>`).join('')}</div>${this.shop()}`;}
  shop(){
-   const p=this.game.store.data, d=CHARACTERS.mengmeng;
-   if(p.unlockedCharacters.includes(d.id))return "";
-   const enough=p.coins>=d.price;
-   return `<section class="learn-shop"><h2>角色商店 · ${p.coins} 枚金幣</h2>
-     <b>${d.name}</b><p>${d.lobby.tagline}</p>
-     <button class="secondary" data-buy="mengmeng" ${enough?"":"disabled"}>解鎖 · ${d.price} 枚金幣${enough?"":"（還差 "+(d.price-p.coins)+" 枚）"}</button></section>`;
+   const p=this.game.store.data;
+   const offers=Object.values(CHARACTERS).filter(d=>d.price && !p.unlockedCharacters.includes(d.id));
+   if(!offers.length)return "";
+   return `<section class="learn-shop"><h2>角色商店 <span>${icon('coin')}${p.coins} 枚金幣</span></h2>
+     ${offers.map(d=>{
+       const missing=d.price-p.coins;
+       return `<article class="shop-offer">
+         <img src="./models/${d.id}.webp" alt="" width="80" height="90">
+         <div><b>${d.name}</b><p>${d.lobby.tagline}</p>
+         <button class="secondary" data-buy="${d.id}" aria-label="解鎖${d.name}，${d.price} 枚金幣" ${missing>0?"disabled":""}>
+           ${missing>0?`${d.price} 枚 · 還差 ${missing} 枚`:`解鎖 · ${d.price} 枚金幣`}
+         </button></div></article>`;
+     }).join("")}</section>`;
  }
- settings(){return `${this.title('設定','用喜歡的節奏，開始遊戲。')}<div class="lobby-page-content"><section class="setting-row"><div>${icon('sound')}<span><b>遊戲音效</b><small>答題與道具的聲音回饋</small></span></div><button id="sound" class="sound-toggle" aria-pressed="${this.game.settings.sound}" aria-label="切換音效">${this.game.settings.sound?'開啟':'關閉'}</button></section><p class="saved-note">角色、挑戰與紀錄保存在這台裝置。<br>首次完成快取後，可離線開啟遊戲。</p></div>`;}
+ settings(){
+   const row=(id,title,detail)=>{
+     const active=this.game.settings[id];
+     return `<section class="setting-row"><div>${icon(id)}<span><b>${title}</b><small>${detail}</small></span></div>
+       <button id="${id}" class="sound-toggle" aria-pressed="${active}" aria-label="切換${title}">${active?'開啟':'關閉'}</button></section>`;
+   };
+   return `${this.title('設定','用喜歡的節奏，開始遊戲。')}<div class="lobby-page-content">
+     ${row("music","背景音樂","夜巷小跑 · 120 BPM")}
+     ${row("sound","遊戲音效","答題與道具的聲音回饋")}
+     <p class="saved-note">聽力與節奏練習時，背景音樂會自動暫停。<br>關閉背景音樂或音效，仍可聆聽題目。<br>角色、挑戰與紀錄保存在這台裝置。</p></div>`;
+ }
  show(page='home',{preserve=false}={}){
   const g=this.game,scroll=preserve?g.panel.scrollTop:0;
   g.learning.sound.stop();
+  g.music.setLevel(page==="guide" && [1,2].includes(g.learning.topic) ? 0 : .31);
   g.pendingCourse=null;
   g.pendingStart=null;g.countdown=null;g.startSuspended=false;
   g.screen=page;g.root.dataset.screen=page;g.root.classList.add('lobby-open');g.runner.state='idle';g.hud.hidden=true;
@@ -116,6 +135,7 @@ export class Lobby {
   if(b.dataset.key){const k=b.dataset.key;if(s.keyMode==='single')s.keys=[k];else if(s.keys.includes(k)){if(s.keys.length>1)s.keys=s.keys.filter(x=>x!==k);}else s.keys.push(k);focus=`[data-key="${k}"]`;}
   else if(b.dataset.value){s.keyMode=b.dataset.value;if(s.keyMode==='single')s.keys=[s.keys[0]];focus=`[data-value="${s.keyMode}"]`;}
   else if(b.dataset.mode){s.mode=b.dataset.mode;focus=`[data-mode="${s.mode}"]`;}
+  else if(b.id==='music'){g.music.toggle();focus='#music';}
   else if(b.id==='sound'){s.sound=!s.sound;focus='#sound';}
   else return;
   g.persist();this.show(g.screen,{preserve:true});g.panel.querySelector(focus)?.focus({preventScroll:true});

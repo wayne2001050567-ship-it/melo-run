@@ -1,5 +1,6 @@
 import { topics, lessons } from "./catalog.js";
 import { makeCourse, saveAnswer, confirmLane, loadQuestion, stars } from "./run.js";
+import { quietQuestion } from "../ui/music.js";
 import { LessonSound } from "./sound.js";
 import { upload, submitButton } from "./ranking.js";
 
@@ -85,6 +86,7 @@ export class Learning {
   }
   draw() {
     const g = this.g, r = g.runner, q = r.question, c = r.course;
+    g.music.setLevel(quietQuestion(q) ? 0 : .2);
     g.screen = g.root.dataset.screen = "lesson";
     g.panel.className = "";
     g.panel.replaceChildren();
@@ -194,6 +196,7 @@ export class Learning {
   finish() {
     const g = this.g, r = g.runner, {id, items} = r.course;
     if (!g.store.finishLesson(r)) return;
+    g.music.setLevel(.31);
     const normal = typeof id === "number";
     const next = normal && r.correct >= 3 && id < lessons.length-1;
     const find = this.overlay(`<span class="eyebrow">${label(id)}</span>
