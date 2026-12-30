@@ -266,8 +266,9 @@ export function createNightAlley(def) {
         ? def.environment
         : def.fallback.environment;
     },
-    update(distance, camera) {
+    update(distance, camera, hero) {
       if(guest){
+        guest.visible = hero !== "mengmeng";
         guest.position.z = -4 + segmentZ(distance, 0);
         // Animation follows world travel, so pausing and countdown freeze the guest too.
         guestMixer?.update(Math.min(.1, Math.max(0,distance-guestDistance)/12));

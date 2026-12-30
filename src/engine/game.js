@@ -1,5 +1,6 @@
 import { BALANCE as B } from "../data/config.js";
 import { QUESTION_TYPES, KEYS } from "../theory/note-degree.js";
+import { loadQuestion, updateLesson } from "../learning/run.js";
 export class Game {
   constructor({
     rng = Math.random,
@@ -11,7 +12,8 @@ export class Game {
     this.generator = QUESTION_TYPES[questionType];
     this.state = "home";
   }
-  start({ mode = "items", keys = ["C"] } = {}) {
+  start({ mode = "items", keys = ["C"], course = null } = {}) {
+    this.course = course;
     this.mode = mode;
     this.keys = keys.filter((k) => KEYS.includes(k));
     if (!this.keys.length) this.keys = ["C"];
@@ -22,6 +24,9 @@ export class Game {
       coins: 0,
       correct: 0,
       combo: 0,
+      fever: 0,
+      feverBonus: 0,
+      feverCount: 0,
       lane: 1,
       x: 1,
       progress: 0,
@@ -37,7 +42,8 @@ export class Game {
       keyScores: {},
     });
     this.state = "running";
-    this.next();
+    if (course) loadQuestion(this);
+    else this.next();
   }
   get baseSpeed() {
     return 1 + Math.floor(this.correct / B.speedEvery) * B.speedStep;
@@ -68,7 +74,7 @@ export class Game {
     this.onEvent("question");
   }
   move(dir) {
-    if (this.state === "running")
+    if (this.state === "running" && !(this.course && (this.committed || this.question.bpm)))
       this.lane = Math.max(0, Math.min(2, this.lane + dir));
   }
   pause() {
@@ -85,6 +91,7 @@ export class Game {
   }
   update(dt) {
     if (this.state !== "running" || !Number.isFinite(dt) || dt <= 0) return;
+    if (this.course) return updateLesson(this, Math.min(dt, .25));
     let left = Math.min(dt, 0.25);
     while (left > 1e-8 && this.state === "running") {
       // Stop exactly at each pickup/answer boundary, then consume the remaining
@@ -98,6 +105,7 @@ export class Game {
         Math.sign(this.lane - this.x) *
         Math.min(Math.abs(this.lane - this.x), step / B.laneDuration);
       this.elapsed += step;
+      this.fever = Math.max(0, this.fever - step);
       this.slow = Math.max(0, this.slow - step);
       this.double = Math.max(0, this.double - step);
       const before = this.progress;
@@ -119,8 +127,15 @@ export class Game {
       if (this.progress >= 1 - 1e-10) this.answer();
     }
   }
+  awardCoins(amount) {
+    this.coins += amount;
+    if (this.fever > 0) {
+      this.feverBonus += amount;
+      this.coins += amount;
+    }
+  }
   collect(kind) {
-    if (kind === "coin") this.coins++;
+    if (kind === "coin") this.awardCoins(1);
     if (kind === "slow") {
       if (this.slow > 0) return;
       this.slow = B.slowDuration;
@@ -138,9 +153,13 @@ export class Game {
       this.score += points;
       this.keyScores[this.question.key] =
         (this.keyScores[this.question.key] || 0) + points;
-      this.coins += B.answerCoins;
       this.correct++;
       this.combo++;
+      if (this.combo % B.feverEvery === 0) {
+        this.fever = B.feverDuration;
+        this.feverCount++;
+      }
+      this.awardCoins(B.answerCoins);
       this.onEvent("correct", points);
       if (this.score >= B.clearScore) {
         this.state = "cleared";
