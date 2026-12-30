@@ -10,6 +10,7 @@ import {
 import { bindInput } from "../engine/input.js";
 import { StartCountdown } from "./countdown.js";
 import { Music, quietQuestion } from "./music.js";
+import track from "../audio/night-groove.mp3?inline";
 import { AudioFeedback } from "./audio.js";
 import { Lobby } from "./lobby.js";
 import { Learning } from "../learning/learning.js";
@@ -38,7 +39,8 @@ export class Game {
         '<section class="card"><h1>需要 WebGL</h1><p>請開啟瀏覽器的硬體加速後重新載入。</p></section>';
       return;
     }
-    this.music = new Music(this.audio, this.settings);
+    this.audio.enabled = this.settings.sound;
+    this.music = new Music(this.audio, this.settings, track, () => this.lobby?.refreshMusic());
     this.runner.onEvent = (type, data) => this.event(type, data);
     bindInput(root.querySelector("#world"), this.runner);
     this.lobby = new Lobby(this);
@@ -168,7 +170,11 @@ export class Game {
   }
   event(type, data) {
     if (type === "lesson-question") return this.learning.draw();
-    if (type === "explain") return this.learning.explain(data);
+    if (type === "explain") {
+      this.learning.explain(data);
+      if (data.ok) this.audio.play("correct");
+      return;
+    }
     if (type === "pause") {
       this.learning.sound.stop();
       this.music.setLevel(0);

@@ -31,7 +31,7 @@ export class Lobby {
  summary(){const g=this.game,s=g.settings;return s.keyMode==='all'?'十二大調 · 級數挑戰':s.keyMode==='mixed'?`自訂混合 · ${s.keys.length} 個調性`:`${pretty(s.keys[0])} 大調 · 級數挑戰`;}
  nav(page){return `<nav class="lobby-nav" aria-label="大廳導覽">${[['home','首頁','Home'],['ranking','排行榜','Ranking'],['collection','角色收藏','Collection'],['theory','樂理挑戰','Theory']].map(([id,name,en])=>`<button data-page="${id}" aria-label="${name} ${en}" ${page===id?'aria-current="page"':''}>${icon(id)}<span>${name}</span></button>`).join('')}</nav>`;}
  brand(){return `<div class="lobby-brand"><span>迷錄音樂工作室</span><h1>Melo <em>Run</em><i>♪</i></h1></div>`;}
- header(){return `<header class="lobby-header">${this.brand()}<div class="lobby-wallet" aria-label="累積金幣">${icon('coin')}<strong id="lobby-coins">${this.game.store.data.coins.toLocaleString()}</strong></div><button class="icon-button" data-page="settings" aria-label="設定">${icon('settings')}</button></header>`;}
+ header(){return `<header class="lobby-header">${this.brand()}<div class="lobby-wallet" aria-label="累積金幣">${icon('coin')}<strong id="lobby-coins">${this.game.store.data.coins.toLocaleString()}</strong></div><button id="music-switch" aria-label="播放配樂">${icon("music")}<span>播放</span></button><button class="icon-button" data-page="settings" aria-label="設定">${icon('settings')}</button></header>`;}
  preview(collection=false){return `<section class="lobby-preview ${collection?'collection-preview':''}" aria-label="角色展示"><div class="stage-lights" aria-hidden="true"></div><div class="spotlight ${this.switching?'switching':''}"><div id="character-stage" class="character-stage" role="img" aria-label="${this.current.name}的正面3D角色展示"></div></div><button class="character-arrow previous" data-cycle="-1" aria-label="上一個角色">${icon('arrow')}</button><button class="character-arrow next" data-cycle="1" aria-label="下一個角色">${icon('arrow')}</button><div class="character-info" aria-live="polite"><span class="lobby-kicker">${collection?'CHARACTER COLLECTION':'READY FOR YOUR NEXT RUN'}</span><h2 id="character-name">${this.current.name}</h2><p id="character-description">${this.current.lobby?.tagline||'準備好，一起出發。'}</p></div><div class="character-dots" aria-label="選擇角色">${this.characters.map(d=>`<button data-character="${d.id}" aria-label="${d.name}" aria-pressed="${d.id===this.current.id}"><i></i></button>`).join('')}</div></section>`;}
  home(){const g=this.game;return `${this.header()}${this.preview()}<div class="challenge-pair"><button class="challenge-summary" data-page="theory" aria-label="設定目前樂理挑戰"><span><small>目前挑戰</small><strong>${this.summary()}</strong><span>${modes[g.settings.mode]}<i>｜</i>最高紀錄 ${g.best().toLocaleString()}</span></span>${icon('arrow')}</button><button class="learn-entry" data-page="academy"><b>學習闖關</b><span>★ ${g.learning.progress} / 36</span></button></div><button id="start" class="primary lobby-start">開始奔跑 <span aria-hidden="true">♪</span></button>`;}
  title(title,subtitle){return `<header class="lobby-page-title"><button class="icon-button back-button" data-page="home" aria-label="返回首頁">${icon('arrow')}</button><div><span class="lobby-kicker">MELO MUSIC STUDIO</span><h1>${title}</h1>${subtitle?`<p>${subtitle}</p>`:''}</div></header>`;}
@@ -68,6 +68,11 @@ export class Lobby {
    return `${this.title('設定','用喜歡的節奏，開始遊戲。')}<div class="lobby-page-content">
      ${row("music","背景音樂","夜巷小跑 · 120 BPM")}
      ${row("sound","遊戲音效","答題與道具的聲音回饋")}
+     <div class="audio-tests">
+       <button id="alternate-audio">換個方式播放</button>
+       <button id="test-correct">${this.game.settings.sound?"試聽答對音效":"開啟並試聽音效"}</button>
+     </div>
+     <p class="music-status" role="status"></p>
      <p class="saved-note">聽力與節奏練習時，背景音樂會自動暫停。<br>關閉背景音樂或音效，仍可聆聽題目。<br>角色、挑戰與紀錄保存在這台裝置。</p></div>`;
  }
  show(page='home',{preserve=false}={}){
@@ -79,10 +84,25 @@ export class Lobby {
   g.screen=page;g.root.dataset.screen=page;g.root.classList.add('lobby-open');g.runner.state='idle';g.hud.hidden=true;
   g.panel.className=`lobby-shell lobby-${page}`;
   g.panel.innerHTML=this[page]()+this.nav(page)+(g.store.error?'<p class="lobby-save-warning">無法儲存紀錄，請檢查裝置儲存空間。</p>':'');
+  this.refreshMusic();
   g.panel.scrollTop=scroll;
   if(page==="ranking")loadScores(g.panel.querySelector("#online-scores"),g.store.data);
   g.world.setLobbyViewport(g.panel.querySelector('#character-stage'));
   this.bindSwipe();this.refreshCharacter();
+ }
+ refreshMusic(){
+  const {panel,music,settings}=this.game;
+  const button=panel.querySelector('#music-switch');
+  const playing=!!music.playing;
+  if(button){
+    button.setAttribute("aria-pressed",String(playing));
+    button.setAttribute("aria-label",playing?"暫停配樂":"播放配樂");
+    button.querySelector('span').textContent=playing?"播放中":music.blocked?"重試":"播放";
+  }
+  const status=panel.querySelector('.music-status');
+  if(status)status.textContent=!settings.music?"背景音樂已關閉":playing?
+    (music.mediaMode?"手機播放器":"遊戲播放器")+" · 夜巷小跑播放中":
+    music.blocked?"播放受阻，請點「換個方式播放」":"點一下畫面開始播放";
  }
  refreshCharacter(){
   if(!this.isOpen)return;
@@ -119,6 +139,16 @@ export class Lobby {
  click(e){
   if(!this.isOpen)return;const b=e.target.closest('button');if(!b||b.disabled)return;
   const g=this.game,s=g.settings;
+  if(b.id==="music-switch"){
+    if(g.music.playing)g.music.toggle();else g.music.start();
+    g.persist();this.refreshMusic();return;
+  }
+  if(b.id==="alternate-audio"){
+    g.music.alternate();s.musicPlayer=g.music.mediaMode?"media":"web";g.persist();this.show('settings',{preserve:true});return;
+  }
+  if(b.id==="test-correct"){
+    s.sound=true;g.persist();g.audio.play('correct');this.show('settings',{preserve:true});return;
+  }
   if(g.learning.click(b))return;
   if(b.dataset.buy){
     if(g.store.buy(b.dataset.buy)){

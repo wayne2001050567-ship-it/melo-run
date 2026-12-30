@@ -1,22 +1,20 @@
-// A single Web Audio loop shares the iOS gesture and audio session with lesson cues.
 export function quietQuestion(q) {
   return !!(q?.audio || q?.bpm || (q?.id >= 6 && q.id <= 8));
 }
 
+// The MP3 travels inside the game bundle so private previews never need
+// another authenticated request or a media range request to play it.
 export class Music {
-  constructor(audio, settings) {
-    this.audio = audio;
-    this.settings = settings;
-    this.level = .31;
-    this.offset = 0;
-    this.hidden = document.hidden;
-    const gesture = () => {
-      if (!this.settings.music || this.hidden) return;
-      if (this.audio.context?.state !== 'running') this.audio.unlock();
-      this.active = true;
-      this.sync();
+  constructor(audio, settings, track, update) {
+    Object.assign(this, {audio, settings, track, update, level:.31, offset:0, hidden:document.hidden});
+    this.mediaMode = settings.musicPlayer === "media";
+    const gesture = e => {
+      if (document.hidden || e.target.closest?.('#music-switch,#music,#alternate-audio')) return;
+      this.hidden = false;
+      if (this.settings.sound || this.settings.music) this.audio.unlock();
+      if (this.settings.music && (!this.active || this.blocked || !this.playing)) this.start();
     };
-    for (const event of ['pointerup','keydown','click'])
+    for (const event of ['touchend','pointerup','keydown','click'])
       window.addEventListener(event, gesture, {capture:true, passive:true});
     const visible = state => {
       this.hidden = !state || document.hidden;
@@ -29,63 +27,118 @@ export class Music {
     window.addEventListener('blur', () => visible(false));
     window.addEventListener('focus', () => visible(true));
   }
+  get wanted() {
+    return this.active && this.settings.music && !!this.level && !this.hidden;
+  }
+  get playing() {
+    return this.wanted && (this.mediaMode ? !!this.media && !this.media.paused && this.media.readyState>=2 :
+      !!this.source && this.audio.context?.state === 'running');
+  }
   setLevel(value) {
     this.level = value;
     this.sync();
   }
-  toggle() {
-    this.settings.music = !this.settings.music;
-    if (this.settings.music) {
-      this.audio.unlock();
-      this.active = true;
-      this.failed = false;
-    }
+  start() {
+    this.settings.music = true;
+    this.hidden = document.hidden;
+    this.active = true;
+    this.blocked = false;
+    this.audio.unlock();
     this.sync();
   }
-  sync() {
-    const ctx = this.audio.context;
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    if (!this.active || !this.settings.music || !this.level || this.hidden) {
-      if (this.source) {
-        this.offset = (this.offset + now - this.started) % this.source.loopEnd;
-        this.source.stop();
-        this.source.disconnect();
-        this.source = null;
+  toggle() {
+    if (!this.settings.music) return this.start();
+    this.settings.music = false;
+    this.sync();
+  }
+  stop() {
+    clearTimeout(this.check);
+    if (this.source) {
+      const now = this.source.context.currentTime;
+      this.offset = (this.offset + now - this.started) % this.source.loopEnd;
+      this.source.stop();
+      this.source.disconnect();
+      this.source = null;
+    }
+    if (this.media && !this.media.paused) {
+      this.offset = this.media.currentTime;
+      this.media.pause();
+    }
+    this.update();
+  }
+  alternate() {
+    this.stop();
+    this.mediaMode = !this.mediaMode;
+    this.start();
+  }
+  playMedia() {
+    if (!this.media) {
+      this.media = new Audio(this.track);
+      this.media.loop = true;
+      this.media.setAttribute('playsinline', '');
+      for (const event of ['playing','pause','error']) this.media.addEventListener(event,this.update);
+    }
+    try {
+      this.media.volume = Math.min(1, this.level * 1.5);
+      if (this.media.paused && !this.blocked) {
+        if (this.media.readyState) this.media.currentTime = this.offset;
+        this.media.play().catch(() => {
+          if (this.mediaMode && this.wanted && this.media.paused) {
+            this.blocked = true;
+            this.update();
+          }
+        });
       }
-      return;
+    } catch { this.blocked = true; }
+    this.update();
+  }
+  async decode(ctx) {
+    this.loading = true;
+    try {
+      const data = this.track.startsWith('data:')
+        ? Uint8Array.from(atob(this.track.split(',')[1]), c=>c.charCodeAt(0)).buffer
+        : await (await fetch(this.track)).arrayBuffer();
+      this.buffer = await ctx.decodeAudioData(data);
+    } catch {
+      this.mediaMode = true;
+    } finally {
+      this.loading = false;
+      this.sync();
     }
-    if (!this.buffer) {
-      if (this.loading || this.failed) return;
-      this.loading = true;
-      fetch('./audio/night-groove.mp3').then(r => {
-        if (!r.ok) throw Error('Music unavailable');
-        return r.arrayBuffer();
-      }).then(data => ctx.decodeAudioData(data)).then(buffer => {
-        this.buffer = buffer;
-        this.loading = false;
-        this.sync();
-      }).catch(() => {
-        this.failed = true;
-        this.loading = false;
-      });
-      return;
-    }
-    if (!this.gain) {
+  }
+  sync() {
+    if (!this.wanted) return this.stop();
+    const ctx = this.audio.context;
+    if (!ctx) this.mediaMode = true;
+    if (this.mediaMode) return this.playMedia();
+    if (ctx !== this.ctx) {
+      this.stop();
+      this.ctx = ctx;
       this.gain = ctx.createGain();
       this.gain.connect(ctx.destination);
+      ctx.addEventListener('statechange', this.update);
     }
-    if (!this.source) {
-      const source = this.source = ctx.createBufferSource();
-      source.buffer = this.buffer;
-      source.loop = true;
-      source.loopEnd = Math.min(48, this.buffer.duration);
-      source.connect(this.gain);
-      this.gain.gain.cancelScheduledValues(now);
-      this.gain.gain.setValueAtTime(0,now);
-      this.started = now;
-      source.start(now,this.offset);
+    if (!this.buffer) {
+      if (!this.loading) this.decode(ctx);
+    } else {
+      const now = ctx.currentTime;
+      if (!this.source) {
+        const source = this.source = ctx.createBufferSource();
+        source.buffer = this.buffer;
+        source.loop = true;
+        source.loopEnd = Math.min(48, this.buffer.duration);
+        source.connect(this.gain);
+        this.gain.gain.cancelScheduledValues(now);
+        this.gain.gain.setValueAtTime(0,now);
+        this.started = now;
+        source.start(now,this.offset % source.loopEnd);
+      }
+      this.gain.gain.setTargetAtTime(this.level * 1.5, now, .06);
     }
-    this.gain.gain.setTargetAtTime(this.level, now, .06);
+    clearTimeout(this.check);
+    if (!this.playing) this.check = setTimeout(()=>{
+      if (this.wanted && !this.playing && !this.mediaMode) this.alternate();
+    },2500);
+    this.update();
   }
 }

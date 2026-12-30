@@ -323,3 +323,9 @@ npm run build
 ```
 
 縮圖工具使用 Playwright 的 Chromium，也可指定 CHROMIUM_PATH。跑步與呼吸動畫由角色專用的骨架和蒙皮產生。需要測試購買、跑步和音樂時可執行 npx playwright test e2e/music-shop.spec.js。
+
+### 手機音訊測試
+
+首頁點一下「播放」即可啟動配樂。原曲隨遊戲程式一起載入，避免受保護的網站另外要求音樂檔授權。若 Web Audio 解碼失敗或無法啟動，會嘗試用媒體播放器播放。在設定頁點「換個方式播放」可手動切換，選擇會保存在這台裝置。聽力與節奏題會暫停兩種播放器。開啟遊戲音效後，跑酷和學習答對時都會播放同一個短提示音。
+
+執行 npx playwright test e2e/audio.spec.js e2e/music-shop.spec.js e2e/learning.spec.js 可檢查音訊訊號、切換播放器、題目靜音與答對提示。實體手機還需確認音量、揚聲器或藍牙音訊路由。

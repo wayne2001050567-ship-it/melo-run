@@ -154,3 +154,26 @@ html, body, #app { height: 100%; height: 100dvh; background: var(--color-bg); }
 .scale-preview tbody th { color: var(--color-accent); font-size: 13px; }
 .scale-preview td { color: var(--color-text); font-size: 14px; font-weight: 600; }
 .scale-preview tbody tr { border-top: 1px solid #D9A54D20; }
+#music-switch,.audio-tests button {
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  border-radius:22px; min-height:44px; background:#4d3528; color:var(--color-accent);
+  padding:8px 12px; font-size:14px; white-space:nowrap;
+}
+#music-switch svg { width:18px; height:18px }
+#music-switch[aria-pressed=true] { color:var(--color-bg); background:var(--color-accent) }
+.audio-tests { display:flex; gap:8px; margin:16px 0; flex-wrap:wrap }
+.audio-tests button { flex:1; padding:8px }
+.music-status { font-size:14px; color:var(--color-accent); text-align:center }
+.lobby-wallet { min-width:0; flex-shrink:1 }
+@media(max-width:400px){
+  .lobby-header {gap:5px}
+  .lobby-brand h1 {font-size:25px}
+  #music-switch {padding:6px 8px}
+  .lobby-wallet {padding:8px 5px; gap:3px}
+}
+@media(max-width:359px){
+  .lobby-brand h1 {font-size:22px}
+  .lobby-brand i,#music-switch[aria-pressed=true] span {display:none}
+  #music-switch {min-width:44px}
+  .lobby-header {gap:4px}
+}

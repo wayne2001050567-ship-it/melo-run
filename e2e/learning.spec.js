@@ -5,6 +5,9 @@ test("3D 夜巷五題、解說、舊存檔和商店", async ({page}) => {
  const errors=[];
  page.on("pageerror",e=>errors.push(e.message));
  await page.addInitScript(()=>{
+  window.pops=0;
+  const start=OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start=function(...args){window.pops++;return start.apply(this,args);};
   if(!localStorage.getItem("melo-run.player.v1")) localStorage.setItem("melo-run.player.v1",JSON.stringify({version:1,coins:60,records:{"classic:C":7100}}));
  });
  await page.goto("/");
@@ -28,8 +31,10 @@ test("3D 夜巷五題、解說、舊存檔和商店", async ({page}) => {
      await page.locator("#resume").click();
    }
    const lane=page.locator('[data-lane]').filter({hasText:new RegExp("^"+answer+"$")});
+   const before=await page.evaluate(()=>window.pops);
    await lane.click();
    await expect(page.locator("#response")).toHaveText(answer,{timeout:18000});
+   expect(await page.evaluate(()=>window.pops)).toBe(before+3);
    await page.locator("#advance").click();
  }
  await expect(page.locator(".learn-overlay")).toContainText("5 / 5");
